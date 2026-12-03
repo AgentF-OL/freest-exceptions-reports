@@ -51,11 +51,14 @@
 \newcommand{\zap}{\text{\faBoltLightning}}
 \newcommand{\zaparrow}{\overset{\zap}{\rightarrow}}
 \newcommand{\sugar}{\overset{\triangle}{=}}
+\newcommand{\modarrow}{\rightarrow_{\text{mod}}}
 
 \newcommand{\un}{\text{un}}
 \newcommand{\lin}{\text{lin}}
 \newcommand{\Skip}{\text{Skip}}
 \newcommand{\fn}{\text{fn}}
+\newcommand{\handled}{\text{handled}}
+\newcommand{\dom}{\text{dom}}
 
 \newcommand{\mbf}[1]{\mathbf{#1}}
 \newcommand{\channel}{\mbf{channel}}
@@ -71,15 +74,17 @@
 \newcommand{\caseLabel}[5]{\mbf{case}~#4~\mbf{of}~\{\&#3_#1~#4_#1 \rightarrow #5_#1\}^{#1 \in 1..#2}}
 \newcommand{\cancel}{\mbf{cancel}}
 \newcommand{\rraise}{\mbf{raise}}
-\newcommand{\try}[2]{\mbf{try}~#1~\mbf{otherwise}~#2}
-\newcommand{\tryin}[4]{\mbf{try}~#1~\mbf{as}~#2~\mbf{in}~#3~\mbf{otherwise}~#4}
+\newcommand{\try}[2]{\mbf{try}~#1~\mbf{unless}~#2}
+\newcommand{\tryin}[4]{\mbf{try}~#1~\mbf{as}~#2~\mbf{in}~#3~\mbf{unless}~#4}
 \newcommand{\lett}[3]{\mbf{let}~#1 = #2~\mbf{in}~#3}
+\newcommand{\caseOf}[2]{\mbf{case}~#1~\mbf{of}#2}
 \newcommand{\Ckind}{\mbf{C}}
 \newcommand{\Skind}{\mbf{S}}
 \newcommand{\Tkind}{\mbf{T}}
 \newcommand{\End}{\text{End}}
 \newcommand{\Close}{\text{Close}}
 \newcommand{\Wait}{\text{Wait}}
+\newcommand{\Exception}{\text{Exception}}
 
 \newcommand{\mcal}[1]{\mathcal{#1}}
 \newcommand{\eq}{\equiv}
@@ -115,6 +120,10 @@
 
 \newcommand{\typectx}{\Gamma}
 \newcommand{\kindctx}{\Delta}
+\newcommand{\xctx}{\raisebox{2pt}{\chi}}
+\newcommand{\xdecls}{\raisebox{2pt}{\chi}}
+\newcommand{\sub}{<:\!\xdecls~}
+\newcommand{\x}{\text{\#}}
 \newcommand{\bind}[3]{#1,#2\! : #3}
 \newcommand{\empt}{\scalerel*{\mcal{E}}{\epsilon}}
 \newcommand{\typing}[3]{#1 \vdash #2\! : #3}
@@ -166,53 +175,92 @@
 \section{Syntax}
 
 \begin{align*}
-  & \text{Multiplicity}           &~ \m       & ::= \un~|~\lin                                                        \\
-  & \text{Basic Kinds}            &~ \bkind   & ::= \Ckind~|~\Skind~|~\Tkind                                          \\
-  & \text{Kinds}                  &~ \kind    & ::= \bkind^\m                                                         \\
-  & \text{Polarity}               &~ \pol     & ::= \m!~|~\m?                                                         \\
-  & \text{View}                   &~ \view    & ::= \m\!\viewsend~|~\m\viewreceive                                    \\
-  & \text{Channel End}            &~ \End     & ::= \Close~|~\Wait                                                    \\
-  & \text{Types}                  &~ \T       & ::= \Skip~|~\pol\T~|~\view\record~|~\End~|~\T~;~\T~|~()               \\
-                                &&& \phantom{~::=~} \pair{\T}{\T}~|~\T \rightarrow_\m \T~|~\record~|\variant          \\
-                                &&& \phantom{~::=~} \foralll{a}{\kind}{\T}~|~\recursion{a}{\kind}{\T}~|~a             \\
-  & \text{Kinding contexts}       &~ \kindctx & ::= \empt~|~\bind{\kindctx}{a}{\kind}                                 \\
-  & \text{Variables}              &~ x,y,a,b                                                                          \\
-  & \text{Values}                 &~ V,W      & ::= x~|~\abs{\m}{x}{\T}{M}~|~()~|~(V,W)~|~\lbl~|~\zap                 \\
-  & \text{Terms}                  &~ L,M,N    & ::= V~|~M~N~|~()_m~|~(M,N)                                            \\
-                                &&& \phantom{~::=~} \lett{()}{M}{N}~|~\lett{(x,y)}{M}{N}                              \\
-                                &&& \phantom{~::=~} \channel~@\T~|~\fork~M~|~\send~M~N~|~\receive~M                   \\
-                                &&& \phantom{~::=~} \sendType~@\T~M~|~\receiveType~M                                  \\
-                                &&& \phantom{~::=~} \select~\lbl~|~\caseLabel{i}{n}{\ell}{M}{N}                       \\
-                                &&& \phantom{~::=~} \close~M~|~\wait~M~|~\cancel~M~|~\rraise                          \\
-                                &&& \phantom{~::=~} \tryin{L}{x}{M}{N}                                                \\
-  & \text{Typing contexts}        &~ \typectx & ::= \empt~|~\bind{\kindctx}{x}{\T}                                    \\
-  & \text{Configurations}         &~ \C,\D,\E & ::= (va)\C~|~\C~||~\D~|~\buf{a}{\vv}{\m}{b}{\ww}                      \\
-  & \text{Evaluation contexts}    &~ E        & ::= ...                                                               \\
-  & \text{Pure contexts}          &~ P        & ::= ...                                                               \\
+  & \text{Multiplicity}           &~ \m       & ::= \un~|~\lin                                                               \\
+  & \text{Basic Kinds}            &~ \bkind   & ::= \Ckind~|~\Skind~|~\Tkind                                                 \\
+  & \text{Kinds}                  &~ \kind    & ::= \bkind^\m                                                                \\
+  & \text{Polarity}               &~ \pol     & ::= \m!~|~\m?                                                                \\
+  & \text{View}                   &~ \view    & ::= \m\!\viewsend~|~\m\viewreceive                                           \\
+  & \text{Channel End}            &~ \End     & ::= \Close~|~\Wait                                                           \\
+  & \text{Types}                  &~ \T       & ::= \Skip~|~\pol\T~|~\view\record~|~\End~|~\T~;~\T~|~()                      \\
+                                &&& \phantom{~::=~} \pair{\T}{\T}~|~\T \rightarrow_\m \T~|~\record~|\variant                 \\
+                                &&& \phantom{~::=~} \foralll{a}{\kind}{\T}~|~\recursion{a}{\kind}{\T}~|~a                    \\
+                                &&& \phantom{~::=~} X^t                                                                      \\
+  & \text{Kinding contexts}       &~ \kindctx & ::= \empt~|~\bind{\kindctx}{a}{\kind}                                        \\
+  & \text{Exception Declarations} &~ \xdecls  & ::= \Exception\!: (\Exception,[~])~|~\bind{\xdecls}{X^t}{(X^{tS},[T_i]_i)} \\
+  & \text{Variables}              &~ x,y,a,b                                                                                 \\
+  & \text{Values}                 &~ V,W      & ::= x~|~\abs{\m}{x}{\T}{M}~|~()~|~(V,W)~|~\lbl~|~\zap~|~X^v                  \\
+  & \text{Terms}                  &~ L,M,N    & ::= V~|~M~N~|~()_m~|~(M,N)                                                   \\
+                                &&& \phantom{~::=~} \lett{()}{M}{N}~|~\lett{(x,y)}{M}{N}                                     \\
+                                &&& \phantom{~::=~} \caseOf{M}{\{V_i \rightarrow N_i\}_i}                                    \\
+                                &&& \phantom{~::=~} \channel~@\T~|~\fork~M~|~\send~M~N~|~\receive~M                          \\
+                                &&& \phantom{~::=~} \sendType~@\T~M~|~\receiveType~M                                         \\
+                                &&& \phantom{~::=~} \select~\lbl~|~\caseLabel{i}{n}{\ell}{M}{N}                              \\
+                                &&& \phantom{~::=~} \close~M~|~\wait~M~|~\cancel~M                                           \\
+                                &&& \phantom{~::=~} \rraise~M~|~\tryin{L}{x}{M}{H}~|~X^e                                     \\
+  & \text{Exception Handlers}     &~ H        & ::= \{X^v_i~\{V_{j}\}_{ji} \mapsto N_i\}_i                                   \\
+  & \text{Typing contexts}        &~ \typectx & ::= \empt~|~\bind{\kindctx}{x}{\T}                                           \\
+  & \text{Configurations}         &~ \C,\D,\E & ::= (va)\C~|~\C~||~\D~|~\buf{a}{\vv}{\m}{b}{\ww}                             \\
+  & \text{Evaluation contexts}    &~ E        & ::= ...                                                                      \\
+  & \text{Pure contexts}          &~ P        & ::= ...                                                                      \\
   & \text{Configuration contexts} &~ \G       & ::= [~]~|~(va)\G~|~\G~||~\C
 \end{align*}
 
-\section{Typing Rules}
+\section{Module Declarations}
+
+\begin{align*}
+  & \text{exception}~X \leftarrow X^{S}~[T_i]_i \modarrow \bind{\xdecls}{X}{(X^S,[T_i]_i)}
+\end{align*}
+
+\section{Typing Rules} \hfill \fbox{$\typing{\Gamma}{M}{T}$}
 
 \begin{mathpar}
-  \inferrule*[Lab=t-cancel]
+  \inferrule*[Lab=T-Cancel]
     {\typing{\Gamma}{M}{T} \\ \typing{\Delta}{T}{\Skind^{\lin}}}
-    {\typing{\Gamma}{\cancel~M}{()}}
+    {\typing{\Gamma~|~\Delta}{\cancel~M}{()}}
 
-  \inferrule*[Lab=t-raise]
-    { }
-    {\typing{}{\rraise}{\T}}
+  \inferrule*[Lab=T-Exception]
+    {\Sigma(\xdecls,~X^e) = [T_1,~\ldots,~T_n]}
+    {\typing{\Gamma}{X^e}{T_1 \rightarrow \ldots \rightarrow T_n \rightarrow X^t}}
 
-  \inferrule*[Lab=t-tryin]
-    {\typing{\Gamma_1}{L}{\T_1} \\ \typing{\bind{\Gamma_2}{x}{\T_1}}{M}{\T_2} \\ \typing{\Gamma_2}{N}{\T_2}}
-    {\typing{\Gamma_1,\Gamma_2}{\tryin{L}{x}{M}{N}}{\T_2}}
+  \inferrule*[Lab=S-Exception]
+    {\typing{\Gamma}{M}{X^t} \\ X^t \sub X^{tS}}
+    {\typing{\Gamma}{M}{X^{tS}}}
+
+  \inferrule*[Lab=T-Raise]
+    {\typing{\Gamma}{M}{\Exception^t}}
+    {\typing{\Gamma}{\rraise~M}{\T}}
+
+  \inferrule*[Lab=T-TryIn]
+    {\typing{\Gamma_1}{L}{\T_1} \\ \typing{\bind{\Gamma_2}{x}{\T_1}}{M}{\T_2} \\ (\typing{\bind{\Gamma_2}{(x_j}{\Sigma(\xdecls,~X^v_i)_j)_j}}{N_i}{\T_2})_i}
+    {\typing{\Gamma_1,\Gamma_2}{\tryin{L}{x}{M}{\{X^v_i~\{x_j\}_i \mapsto N_i\}_i}}{\T_2}}
 \end{mathpar}
+
+where
+
+\noindent\begin{minipage}[t]{0.45\textwidth}
+  $\mathbf{\Sigma}$
+  \begin{align*}
+    \Sigma(&\xdecls,X) = \caseOf{\xdecls(X)}{\\
+      & (\Exception,\text{ts}) \rightarrow \text{ts} \\
+      & (X^S,\text{ts}) \rightarrow \Sigma(X^S) \cdot \text{ts}
+    }
+  \end{align*}
+\end{minipage}
+\hfill
+\noindent\begin{minipage}[t]{0.45\textwidth}
+  $\mathbf{\sub}$
+  \begin{align*}
+    X_1 \sub X_2 &=      X_1 == X_2                                       \\
+                 &\vee   (X_1 \not= \Exception                            \\
+                 &\wedge \lett{(X_1^S,\text{ts})}{\xdecls(X_1)}{X_1^S \sub X_2})
+  \end{align*}
+\end{minipage}
 
 \section{Reduction Rules}
 
 \textbf{Term Reduction} \hfill \fbox{$M \rightarrow_M N$}
 \begin{align*}
-  & \rrule{E-TryInVal} &~ \tryin{V}{x}{M}{N} &~ \rightarrow_M M\{V/x\} \\
+  & \rrule{E-TryInVal} &~ \tryin{V}{x}{M}{H} &~ \rightarrow_M M\{V/x\} \\
   & \rrule{E-Lift}     &~ \run{E}{M}         &~ \rightarrow_M \run{E}{M'}, \quad \text{if}~M \rightarrow_M M'
 \end{align*}
 \textbf{Configuration Equivalence} \hfill \fbox{$\C~\eq~\D$}
@@ -239,26 +287,37 @@ $(va)(vb)(\buf{a}{\empt}{\m}{b}{\empt})~||~\C~\eq~\C$
 
 \textbf{Configuration Reduction} \hfill \fbox{$\C \rightarrow \D$}
 \begin{align*}
-  & \rrule{E-Channel} \quad\quad\quad \lefteqn{\run{E}{\channel~@\T}                                                          \rightarrow (va)(vb)(\run{E}{(a,b)}~||~\buf{a}{\empt}{\text{mult}(\text{kind}(\T))}{b}{\empt}), \quad \text{where}~a,b~\text{are fresh}} \\
-  & \rrule{E-Fork}           &~ \run{E}{\fork~(\lambda x.M)}                                                               &~ \rightarrow \run{E}{()}~||~M\{()/x\}                                                                                                     \\
-  & \rrule{E-Send}           &~ \run{E}{\send~V~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                             &~ \rightarrow \run{E}{a}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot V}                                                                               \\
-  & \rrule{E-Receive}        &~ \run{E}{\receive~a}~||~\buf{a}{V \cdot \vv}{\m}{b}{\ww}                                    &~ \rightarrow \run{E}{(V,a)}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                   \\
-  & \rrule{E-SendType}       &~ \run{E}{\sendType~@\T~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                       &~ \rightarrow \run{E}{a}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot @\T}                                                                             \\
-  & \rrule{E-ReceiveType}    &~ \run{E}{\receiveType~a}~||~\buf{a}{@\T \cdot \vv}{\m}{b}{\ww}                              &~ \rightarrow \run{E}{(@\T,a)}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                 \\
-  & \rrule{E-Close}          &~ \run{E}{\close~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                              &~ \rightarrow \run{E}{()}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot \eos}                                                                           \\
-  & \rrule{E-Wait}           &~ (va)(vb)(\run{E}{\wait~a}~||~\buf{a}{\eos}{\m}{b}{\empt})                                  &~ \rightarrow \run{E}{()}                                                                                                                  \\
-  & \rrule{E-Select}         &~ \run{E}{\select~\lbl~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                        &~ \rightarrow \run{E}{a}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot \lbl}                                                                            \\
-  & \rrule{E-Case} \qquad\qquad\quad~ \lefteqn{\run{E}{\caseLabel{i}{n}{\lbl}{a}{M}}~||~\buf{a}{\lbl_j \cdot \vv}{\m}{b}{\ww} \rightarrow \run{E}{M_j\{a/a_j\}}~||~\buf{a}{\vv}{\m}{b}{\ww}}                                                                           \\
-  & \rrule{E-Cancel}         &~ \run{E}{\cancel~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                             &~ \rightarrow \run{E}{\zap a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                  \\
-  & \rrule{E-ZapLin}         &~ \run{E}{\zap a}~||~\buf{a}{\vv}{\lin}{b}{\ww}                                              &~ \rightarrow \run{E}{\zap\vv}~||~\buf{a}{\empt}{\lin}{b}{\ww \cdot \zap}                                                                  \\
-  & \rrule{E-ZapUn}          &~ \run{E}{\zap a}~||~\buf{a}{\vv}{\un}{b}{\ww}                                               &~ \rightarrow \run{E}{()}~||~\buf{a}{\vv}{\un}{b}{\ww}                                                                                     \\
-  & \rrule{E-ReceiveZap}     &~ \run{E}{\receive~a}~||~\buf{a}{\zap}{\m}{b}{\ww}                                           &~ \rightarrow \run{E}{\rraise}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                               \\
-  & \rrule{E-ReceiveTypeZap} &~ \run{E}{\receiveType~a}~||~\buf{a}{\zap}{\m}{b}{\ww}                                       &~ \rightarrow \run{E}{\rraise}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                               \\
-  & \rrule{E-WaitZap}        &~ \run{E}{\wait~a}~||~\buf{a}{\zap}{\m}{b}{\ww}                                              &~ \rightarrow \run{E}{\rraise}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                               \\
-  & \rrule{E-CaseZap}        &~ \run{E}{\caseLabel{i}{n}{\lbl}{a}{M}}~||~\buf{a}{\zap}{\m}{b}{\ww}                         &~ \rightarrow \run{E}{\rraise}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                               \\
-  & \rrule{E-TryInRaise}     &~ \run{E}{\tryin{\run{P}{\rraise}}{x}{M}{N}}                                                 &~ \rightarrow \run{E}{\zap P~;~N}                                                                                                          \\
-  & \rrule{E-Raise}          &~ \run{P}{\rraise}                                                                           &~ \rightarrow \zap P                                                                                                                       \\
-  & \rrule{E-LiftC}          &~ \run{\G}{\C}                                                                               &~ \rightarrow \run{\G}{\D}, \quad \text{if}~\C \rightarrow \D
+  & \rrule{E-Channel} \quad\quad\quad \lefteqn{\run{E}{\channel~@\T}                                                           \rightarrow (va)(vb)(\run{E}{(a,b)}~||~\buf{a}{\empt}{\text{mult}(\text{kind}(\T))}{b}{\empt}), \quad \text{where}~a,b~\text{are fresh}} \\
+  & \rrule{E-Fork}           &~ \run{E}{\fork~(\lambda x.M)}                                                                &~ \rightarrow \run{E}{()}~||~M\{()/x\}                                                                                                     \\
+  & \rrule{E-Send}           &~ \run{E}{\send~V~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                              &~ \rightarrow \run{E}{a}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot V}                                                                               \\
+  & \rrule{E-Receive}        &~ \run{E}{\receive~a}~||~\buf{a}{V \cdot \vv}{\m}{b}{\ww}                                     &~ \rightarrow \run{E}{(V,a)}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                   \\
+  & \rrule{E-SendType}       &~ \run{E}{\sendType~@\T~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                        &~ \rightarrow \run{E}{a}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot @\T}                                                                             \\
+  & \rrule{E-ReceiveType}    &~ \run{E}{\receiveType~a}~||~\buf{a}{@\T \cdot \vv}{\m}{b}{\ww}                               &~ \rightarrow \run{E}{(@\T,a)}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                 \\
+  & \rrule{E-Close}          &~ \run{E}{\close~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                               &~ \rightarrow \run{E}{()}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot \eos}                                                                           \\
+  & \rrule{E-Wait}           &~ \run{E}{\wait~a}~||~\buf{a}{\eos \cdot \vv}{\m}{b}{\ww}                                     &~ \rightarrow \run{E}{()}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                      \\
+  & \rrule{E-Select}         &~ \run{E}{\select~\lbl~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                         &~ \rightarrow \run{E}{a}~||~\buf{a}{\vv}{\m}{b}{\ww \cdot \lbl}                                                                            \\
+  & \rrule{E-Case} \qquad\qquad\quad~ \lefteqn{\run{E}{\caseLabel{i}{n}{\lbl}{a}{M}}~||~\buf{a}{\lbl_j \cdot \vv}{\m}{b}{\ww}~ \rightarrow \run{E}{M_j\{a/a_j\}}~||~\buf{a}{\vv}{\m}{b}{\ww}}                                                                           \\
+  & \rrule{E-Cancel}         &~ \run{E}{\cancel~a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                              &~ \rightarrow \run{E}{\zap a}~||~\buf{a}{\vv}{\m}{b}{\ww}                                                                                  \\
+  & \rrule{E-ZapLin}         &~ \run{E}{\zap a}~||~\buf{a}{\vv}{\lin}{b}{\ww}                                               &~ \rightarrow \run{E}{\zap\vv}~||~\buf{a}{\empt}{\lin}{b}{\ww \cdot \zap}                                                                  \\
+  & \rrule{E-ZapUn}          &~ \run{E}{\zap a}~||~\buf{a}{\vv}{\un}{b}{\ww}                                                &~ \rightarrow \run{E}{()}~||~\buf{a}{\vv}{\un}{b}{\ww}                                                                                     \\
+  & \rrule{E-ReceiveZap}     &~ \run{E}{\receive~a}~||~\buf{a}{\zap}{\m}{b}{\ww}                                            &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                   \\
+  & \rrule{E-ReceiveTypeZap} &~ \run{E}{\receiveType~a}~||~\buf{a}{\zap}{\m}{b}{\ww}                                        &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                   \\
+  & \rrule{E-WaitZap}        &~ \run{E}{\wait~a}~||~\buf{a}{\zap}{\m}{b}{\ww}                                               &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                   \\
+  & \rrule{E-CaseZap}        &~ \run{E}{\caseLabel{i}{n}{\lbl}{a}{M}}~||~\buf{a}{\zap}{\m}{b}{\ww}                          &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\ww}                                                                   \\
+  & \phantom{E-} \lefteqn{\text{where CX} = \text{SessionCancelledException}}                                                                                                                                                                                           \\
+  & \rrule{E-TryInRaise}     &~ \run{E_1}{\tryin{\run{E_2}{\rraise~(X^v~\{V_i\}_i)}}{x}{M}{H}}                              &~ \rightarrow \run{E_1}{\zap E_2~;~N\{(V_j/x_j)_j\}},                                                                                      \\
+  & \phantom{E-} \lefteqn{\text{where}~X^v \not\sub X^v_i,~\forall X^v_i \in \handled(E_2),~(X^{vS}~\{x_j\}_j \mapsto N) \in H,~X^v \sub X^{vS}~\text{and}~j \le i}                                                                                                     \\
+  & \rrule{E-Raise}          &~ \run{E}{\rraise~(X^v~\{V_i\}_i)}                                                            &~ \rightarrow (\zap V_i)_i~;~\zap E,                                                                                                       \\
+  & \phantom{E-} \lefteqn{\text{where}~X^v \not\sub X^v_i,~\forall X^v_i \in \handled(E)}                                                                                                                                                                               \\
+  & \rrule{E-LiftC}          &~ \run{\G}{\C}                                                                                &~ \rightarrow \run{\G}{\D}, \quad \text{if}~\C \rightarrow \D
+\end{align*}
+
+where \\
+
+\textbf{handled}
+\begin{align*}
+  & \handled(P) = \emptyset \quad\quad\quad\quad\quad \handled(\tryin{E}{x}{M}{H}) = \handled(E) \cup \dom(H) \\
+  & \handled(E_1) = \handled(E_2), \quad \text{if}~E_1~\text{is not a}~\mbf{try}~\text{and}~E_2~\text{is the immediate subcontext of}~E_1
 \end{align*}
 
 \textbf{Syntactic Sugar}
@@ -266,7 +325,7 @@ $(va)(vb)(\buf{a}{\empt}{\m}{b}{\empt})~||~\C~\eq~\C$
   && M~;~N    & \sugar \lett{()}{M}{N}                                                            \\
   && \zap \vv & \sugar \zap V_1~;~\ldots~;~\zap V_n && \text{where}~\vv = V_1 \cdots V_n          \\
   && \zap V   & \sugar \zap a_1~;~\ldots~;~\zap a_n && \text{where}~\{a_1,~\ldots,~a_n\} = \fn(V) \\
-  && \zap P   & \sugar \zap a_1~;~\ldots~;~\zap a_n && \text{where}~\{a_1,~\ldots,~a_n\} = \fn(P)
+  && \zap E   & \sugar \zap a_1~;~\ldots~;~\zap a_n && \text{where}~\{a_1,~\ldots,~a_n\} = \fn(E)
 \end{align*}
 
 \section{Some Thoughts about Shared Channel Cancellation}
