@@ -85,6 +85,7 @@
 \newcommand{\Close}{\text{Close}}
 \newcommand{\Wait}{\text{Wait}}
 \newcommand{\Exception}{\text{Exception}}
+\newcommand{\exception}{\mbf{exception}}
 
 \newcommand{\mcal}[1]{\mathcal{#1}}
 \newcommand{\eq}{\equiv}
@@ -175,40 +176,42 @@
 \section{Syntax}
 
 \begin{align*}
-  & \text{Multiplicity}           &~ \m       & ::= \un~|~\lin                                                               \\
-  & \text{Basic Kinds}            &~ \bkind   & ::= \Ckind~|~\Skind~|~\Tkind                                                 \\
-  & \text{Kinds}                  &~ \kind    & ::= \bkind^\m                                                                \\
-  & \text{Polarity}               &~ \pol     & ::= \m!~|~\m?                                                                \\
-  & \text{View}                   &~ \view    & ::= \m\!\viewsend~|~\m\viewreceive                                           \\
-  & \text{Channel End}            &~ \End     & ::= \Close~|~\Wait                                                           \\
-  & \text{Types}                  &~ \T       & ::= \Skip~|~\pol\T~|~\view\record~|~\End~|~\T~;~\T~|~()                      \\
-                                &&& \phantom{~::=~} \pair{\T}{\T}~|~\T \rightarrow_\m \T~|~\record~|\variant                 \\
-                                &&& \phantom{~::=~} \foralll{a}{\kind}{\T}~|~\recursion{a}{\kind}{\T}~|~a                    \\
-                                &&& \phantom{~::=~} X^t                                                                      \\
-  & \text{Kinding contexts}       &~ \kindctx & ::= \empt~|~\bind{\kindctx}{a}{\kind}                                        \\
+  & \text{Multiplicity}           &~ \m       & ::= \un~|~\lin                                                             \\
+  & \text{Basic Kinds}            &~ \bkind   & ::= \Ckind~|~\Skind~|~\Tkind                                               \\
+  & \text{Kinds}                  &~ \kind    & ::= \bkind^\m                                                              \\
+  & \text{Polarity}               &~ \pol     & ::= \m!~|~\m?                                                              \\
+  & \text{View}                   &~ \view    & ::= \m\!\viewsend~|~\m\viewreceive                                         \\
+  & \text{Channel End}            &~ \End     & ::= \Close~|~\Wait                                                         \\
+  & \text{Types}                  &~ \T       & ::= \Skip~|~\pol\T~|~\view\record~|~\End~|~\T~;~\T~|~()                    \\
+                                &&& \phantom{~::=~} \pair{\T}{\T}~|~\T \rightarrow_\m \T~|~\record~|\variant               \\
+                                &&& \phantom{~::=~} \foralll{a}{\kind}{\T}~|~\recursion{a}{\kind}{\T}~|~a                  \\
+                                &&& \phantom{~::=~} X^t                                                                    \\
+  & \text{Kinding contexts}       &~ \kindctx & ::= \empt~|~\bind{\kindctx}{a}{\kind}                                      \\
   & \text{Exception Declarations} &~ \xdecls  & ::= \Exception\!: (\Exception,[~])~|~\bind{\xdecls}{X^t}{(X^{tS},[T_i]_i)} \\
-  & \text{Variables}              &~ x,y,a,b                                                                                 \\
-  & \text{Values}                 &~ V,W      & ::= x~|~\abs{\m}{x}{\T}{M}~|~()~|~(V,W)~|~\lbl~|~\zap~|~X^v                  \\
-  & \text{Terms}                  &~ L,M,N    & ::= V~|~M~N~|~()_m~|~(M,N)                                                   \\
-                                &&& \phantom{~::=~} \lett{()}{M}{N}~|~\lett{(x,y)}{M}{N}                                     \\
-                                &&& \phantom{~::=~} \caseOf{M}{\{V_i \rightarrow N_i\}_i}                                    \\
-                                &&& \phantom{~::=~} \channel~@\T~|~\fork~M~|~\send~M~N~|~\receive~M                          \\
-                                &&& \phantom{~::=~} \sendType~@\T~M~|~\receiveType~M                                         \\
-                                &&& \phantom{~::=~} \select~\lbl~|~\caseLabel{i}{n}{\ell}{M}{N}                              \\
-                                &&& \phantom{~::=~} \close~M~|~\wait~M~|~\cancel~M                                           \\
-                                &&& \phantom{~::=~} \rraise~M~|~\tryin{L}{x}{M}{H}~|~X^e                                     \\
-  & \text{Exception Handlers}     &~ H        & ::= \{X^v_i~\{V_{j}\}_{ji} \mapsto N_i\}_i                                   \\
-  & \text{Typing contexts}        &~ \typectx & ::= \empt~|~\bind{\kindctx}{x}{\T}                                           \\
-  & \text{Configurations}         &~ \C,\D,\E & ::= (va)\C~|~\C~||~\D~|~\buf{a}{\vv}{\m}{b}{\ww}                             \\
-  & \text{Evaluation contexts}    &~ E        & ::= ...                                                                      \\
-  & \text{Pure contexts}          &~ P        & ::= ...                                                                      \\
+  & \text{Variables}              &~ x,y,a,b                                                                               \\
+  & \text{Values}                 &~ V,W      & ::= x~|~\abs{\m}{x}{\T}{M}~|~()~|~(V,W)~|~\lbl~|~\zap~|~X^v                \\
+  & \text{Terms}                  &~ L,M,N    & ::= V~|~M~N~|~()_m~|~(M,N)                                                 \\
+                                &&& \phantom{~::=~} \lett{()}{M}{N}~|~\lett{(x,y)}{M}{N}                                   \\
+                                &&& \phantom{~::=~} \caseOf{M}{\{V_i \rightarrow N_i\}_i}                                  \\
+                                &&& \phantom{~::=~} \channel~@\T~|~\fork~M~|~\send~M~N~|~\receive~M                        \\
+                                &&& \phantom{~::=~} \sendType~@\T~M~|~\receiveType~M                                       \\
+                                &&& \phantom{~::=~} \select~\lbl~|~\caseLabel{i}{n}{\ell}{M}{N}                            \\
+                                &&& \phantom{~::=~} \close~M~|~\wait~M~|~\cancel~M                                         \\
+                                &&& \phantom{~::=~} \rraise~M~|~\tryin{L}{x}{M}{H}~|~X^e                                   \\
+  & \text{Exception Handlers}     &~ H        & ::= \{X^v_i~\{x_{j}\}_{ji} \mapsto N_i\}_i                                 \\
+  & \text{Typing contexts}        &~ \typectx & ::= \empt~|~\bind{\kindctx}{x}{\T}                                         \\
+  & \text{Configurations}         &~ \C,\D,\E & ::= (va)\C~|~\C~||~\D~|~\buf{a}{\vv}{\m}{b}{\ww}                           \\
+  & \text{Evaluation contexts}    &~ E        & ::= ...                                                                    \\
+  & \text{Pure contexts}          &~ P        & ::= ...                                                                    \\
   & \text{Configuration contexts} &~ \G       & ::= [~]~|~(va)\G~|~\G~||~\C
 \end{align*}
 
 \section{Module Declarations}
 
 \begin{align*}
-  & \text{exception}~X \leftarrow X^{S}~[T_i]_i \modarrow \bind{\xdecls}{X}{(X^S,[T_i]_i)}
+  & \exception~X \leftarrow X^S~[T_i]_i \modarrow \bind{\xdecls}{X}{(X^S,[T_i]_i)} \\
+  & \phantom{E-} \lefteqn{\text{where}~X^S \in \xdecls,~X^S \not\sub X,} \\
+  & \phantom{E-\text{where}} \lefteqn{X^t_j \not\sub X,~\forall X^t_j \in [T_i]_i,~\text{and}~X~\text{not mutually recursive in}~[T_i]_i}
 \end{align*}
 
 \section{Typing Rules} \hfill \fbox{$\typing{\Gamma}{M}{T}$}
@@ -242,7 +245,7 @@ where
   \begin{align*}
     \Sigma(&\xdecls,X) = \caseOf{\xdecls(X)}{\\
       & (\Exception,\text{ts}) \rightarrow \text{ts} \\
-      & (X^S,\text{ts}) \rightarrow \Sigma(X^S) \cdot \text{ts}
+      & (X^S,\text{ts}) \rightarrow \Sigma(\xdecls,X^S) \cdot \text{ts}
     }
   \end{align*}
 \end{minipage}
@@ -312,7 +315,7 @@ $(va)(vb)(\buf{a}{\empt}{\m}{b}{\empt})~||~\C~\eq~\C$
   & \rrule{E-LiftC}          &~ \run{\G}{\C}                                                                                &~ \rightarrow \run{\G}{\D}, \quad \text{if}~\C \rightarrow \D
 \end{align*}
 
-where \\
+where
 
 \textbf{handled}
 \begin{align*}
