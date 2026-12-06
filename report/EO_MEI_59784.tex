@@ -239,7 +239,7 @@ This way, the communication on well-typed programs has no mismatched or missing 
 Output operations on channels are asynchronous, while input operations are synchronous, blocking until the buffer contains a message.
 At the end of communication on linear channels, one endpoint is responsible for closing the channel (output), while the other must wait for the channel to close (input).
 A complete protocol for a channel could then be, for example, !Int ; ?Bool ; Close and its dual type would be ?Int ; !Bool ; Wait.
-FreeST protocols can also contain choices which allow the sender side to select the label $\lbl$ that corresponds to the path $\T$ it wants to continue on (type of the sender: $\viewsend\{\lbl_1\!: \T_1,~\lbl_2\!: \T_2,~\ldots\}$ , type of receiver: $\viewreceive\{\lbl_1\!: \Dual~\T_1,~\lbl_2\!: \Dual~\T_2,~\ldots\}$).
+FreeST protocols can also contain choices which allow the sender side to select the label $\lbl$ that corresponds to the path $\T$ it wants to continue on (type of the sender: $\viewsend\{\lbl_1\!: \T_1,~\lbl_2\!: \T_2,~\ldots\}$, type of the receiver: $\viewreceive\{\lbl_1\!: \Dual~\T_1,~\lbl_2\!: \Dual~\T_2,~\ldots\}$).
 FreeST includes BIFs (Built-in Functions) to manipule channel endpoints.
 $\send$ and $\receive$ send and receive from a linear channel.
 $\sendType$ and $\receiveType$ send and receive types from a linear channel.
@@ -250,8 +250,8 @@ These are often used to establish a linear session between a client and server b
 Shared channel types start with a `$*$' symbol (e.g. $*$!Int and $*\viewreceive\{\lbl\!: \T\}$) and there is no protocol for sending / receiving types and closing / waiting.
 Shared channel BIFs end with a `\_' symbol ($\send\_$, $\receive\_$ and $\select\_$) and the $\case$ expression is also available for unrestricted choices on the receiver side.
 FreeST types have types themselves, called kinds.
-Kinds are composed of a base kind ($\Tkind$ for any type, $\Skind$ for session types, and $\Ckind$ for channel types, which are closed at the end) and multiplicity ($\lin$ for linear and $\un$ for unrestricted).
-FreeST threads are independent: there is not a main thread.
+Kinds are composed of a base kind ($\Tkind$ for any type, $\Skind$ for session types, and $\Ckind$ for channel types, which are closed at the end) and multiplicity ($1$ for linear and $*$ for unrestricted).
+FreeST threads are independent: there is no main thread.
 
 \section{Related Work} \label{sec:relatedwork}
 
@@ -282,14 +282,13 @@ Table \ref{table:ehlanguages} provides a summary of various characteristics of f
 }
                                   & Java & Kotlin & Python & Scala & Erlang  & Elixir & Haskell & OCaml & Rust   & Go  \\
 Exceptions                        & \x   & \x     & \x     & \x    & \x      & \x     & \x      & \x    &        &     \\
-Either / Result / Tuple           &      &        &        & \x    & \x      & \x     & \x      & \x    & \x     &     \\
-Error Values                      &      &        &        &       &         &        &         &       &        & \x  \\
 try-catch-finally                 & \x   & \x     & \x     & \x    & \x      & \x     & \x      & \x    &        &     \\
+Either / Result / Tuple           &      &        &        & \x    & \x      & \x     & \x      & \x    & \x     &     \\
 match-case                        &      &        &        & \x    & \x      & \x     & \x      & \x    & \x     &     \\
-if-else                           &      &        &        &       &         &        &         &       &        & \x  \\
 Happy Path Programming            &      &        &        & \x    &         &        & \x      & \x    & \x     &     \\
+Error Values                      &      &        &        &       &         &        &         &       &        & \x  \\
+if-else                           &      &        &        &       &         &        &         &       &        & \x  \\
 Uncaught Exception Handler        & \x   & \x     & \x     & \x    & \x      & \x     & \x      & \x    & \x     & \x  \\
-Children Survive After Main Dies  & \x   &        & \x     & \x    & \x      & \x     &         &       &        &     \\
 Children Raise to Parent          &      & \x     &        & \x    & \x      & \x     &         &       &        &     \\
 Raise to Another Thread / Process &      &        &        &       & \x      & \x     & \x      &       &        &     \\
 \end{tblr}
@@ -346,16 +345,14 @@ FreeST will need an uncaught exception handler as well to deal with exceptions n
 \subsection{Interaction Between Threads on Failure}
 
 Since FreeST is a concurrent programming language, it is important to observe how threads in other languages interact when one fails.
-One important question is what happens to children threads when the main thread dies.
-Programming languages like Java, Python, Scala, Erlang and Elixir allow non-daemon threads / processes to keep executing, while others like Kotlin, Haskell, OCaml, Rust and Go terminate all threads after the main thread dies (much like FreeST).
-Another question is if children threads are allowed to raise an exception back to their parent, for them to handle it.
+One important question is if children threads are allowed to raise an exception back to their parent, for them to handle it.
 Kotlin's child coroutines raise CancelledException when they fail due to an exception and the parent is able to handle it after waiting for the child to terminate (with \joinb~or \awaitb)~\cite{kotlinbook,kotlincoroutineseh}.
 Similarly, Scala's child threads can be wrapped inside a Future type, which parents can use to wait for them to terminate, handling any possible exceptions~\cite{scalabookfutures}.
 Erlang and Elixir allow for remote handling of errors: processes can be explicitly linked together so that the failure of a process can be handled by another or multiple processes terminate when a process they are linked to fails~\cite{erlangbookprocesses,erlangprocesses,elixirbookprocesses,elixirprocesses}.
 Go does not offer a built-in way for children to communicate failures to their parent, but a special channel can be used for this effect, where children send the error, that can then be received by the parent~\cite{gochannelseh}.
 This approach adds too much boilerplate code, so Go provides a package with a simpler technique where threads can belong to an error group and return an error from their function if needed, which will then be caught by the parent when it waits for its children~\cite{gochannelseh,goerrgroupeh}.
 This idea of error group is also present in other languages (e.g. Java~\cite{ehthreads}).
-One final question is if threads are allowed to raise exceptions in any other thread.
+Another question is if threads are allowed to raise exceptions in any other thread.
 Erlang, Elixir and Haskell allow this by using the ID of the process / thread when calling function exit/2 / throwTo~\cite{erlangbookprocesses,elixirexit,haskelleh}.
 Exceptions raised this way in Haskell are considered asynchronous exceptions.
 FreeST threads are independent, so there is no concept of main or child threads, so having children threads raise to their parent is out of question, but threads communicate with each other.
@@ -364,9 +361,9 @@ Additionaly, when threads terminate due to failure, they should not disrupt the 
 
 \subsection{Previous Work on Exceptional Session Types}
 
-\simon~\cite{exceptionssessiontypes} has already come up with a solution for session types that can fail during communication, but it can only be applied to a subset of the FreeST language.
-The main problem is that the protocols for these session types are linear, meaning they have to be used exactly once, and the functions that work with these protocols return the continuation channel , which is also linear, meaning they have to be used until the end, so in a situation where a function of a thread fails during communication with another thread, there must be a way to cancel the protocol, warn the other thread that is waiting for something, and clear the buffer if needed, since there can be linear channels as well inside the buffer.
-\simon~proposes a \tryb-\inb-\otherwiseb~syntax, where \tryb~has the code that can fail, \inb~has code that is executed only if \tryb~was successful, similarly to Python's \elseb~block, and \otherwiseb~handles any exception that was raised during the \tryb~block.
+\simon~\cite{exceptionssessiontypes} have already come up with a solution for session types that can fail during communication, but it can only be applied to a subset of the FreeST language.
+The main problem is that the protocols for these session types are linear, meaning they have to be used exactly once, and the functions that work with these protocols return the continuation channel, which is also linear, meaning they have to be used until the end, so in a situation where a function of a thread fails during communication with another thread, there must be a way to cancel the protocol to satisfy linearity, warn the other thread that is waiting for something, and clear the buffer if needed, since there can be linear channels inside the buffer as well.
+\simon~propose a \tryb-\inb-\otherwiseb~syntax, where \tryb~has the code that can fail, \inb~has code that is executed only if \tryb~was successful, similarly to Python's \elseb~block, and \otherwiseb~handles any exception that was raised during the \tryb~block.
 It also proposes an extension that replaces \otherwiseb~with \unlessb, which allows the programmer to catch specific exceptions.
 Exceptions are raised with \raiseb~and session type protocols are cancelled with \cancelb.
 Cancelled channel endpoints are zapped, a runtime syntax which indicates that its buffer needs to be cleared, meaning that every element inside (including other channel endpoints) need to be zapped as well.
