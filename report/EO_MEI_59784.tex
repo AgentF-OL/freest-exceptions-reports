@@ -133,6 +133,9 @@
 \newcommand{\throwb}{\syntax{throw}}
 \newcommand{\raiseb}{\syntax{raise}}
 \newcommand{\exitb}{\syntax{exit}}
+\newcommand{\erlangerrorb}{\syntax{erlang:error}}
+\newcommand{\launchb}{\syntax{launch}}
+\newcommand{\asyncb}{\syntax{async}}
 \newcommand{\matchb}{\syntax{match}}
 \newcommand{\caseb}{\syntax{case}}
 \newcommand{\ifb}{\syntax{if}}
@@ -346,7 +349,7 @@ FreeST will need an uncaught exception handler as well to deal with exceptions n
 
 Since FreeST is a concurrent programming language, it is important to observe how threads in other languages interact when one fails.
 One important question is if children threads are allowed to raise an exception back to their parent, for them to handle it.
-Kotlin's child coroutines raise CancelledException when they fail due to an exception and the parent is able to handle it after waiting for the child to terminate (with \joinb~or \awaitb)~\cite{kotlinbook,kotlincoroutineseh}.
+Kotlin's child coroutines created by an \asyncb~coroutine builder propagate an unhandled exception back to their parent through a Deferred object when the parent calls \awaitb~on the children, while the ones created by a \launchb~coroutine builder do not propagate the exception: it is handled by the CoroutineExceptionHandler~\cite{kotlinbook,kotlincoroutineseh}.
 Similarly, Scala's child threads can be wrapped inside a Future type, which parents can use to wait for them to terminate, handling any possible exceptions~\cite{scalabookfutures}.
 Erlang and Elixir allow for remote handling of errors: processes can be explicitly linked together so that the failure of a process can be handled by another or multiple processes terminate when a process they are linked to fails~\cite{erlangbookprocesses,erlangprocesses,elixirbookprocesses,elixirprocesses}.
 Go does not offer a built-in way for children to communicate failures to their parent, but a special channel can be used for this effect, where children send the error, that can then be received by the parent~\cite{gochannelseh}.
@@ -358,6 +361,48 @@ Exceptions raised this way in Haskell are considered asynchronous exceptions.
 FreeST threads are independent, so there is no concept of main or child threads, so having children threads raise to their parent is out of question, but threads communicate with each other.
 To increase robustness and reliabilty, if one side of the communication fails, there should be some way of warning the other thread of the cause or at least warn that it failed, so that it can stop waiting forever and recover.
 Additionaly, when threads terminate due to failure, they should not disrupt the execution of other threads: they should fail silently if they do not handle an exception.
+
+\subsection{Exception Representation and Properties}
+
+\begin{table*}[]
+\footnotesize
+\centering
+\begin{tblr}{
+  colspec={X[l] *{8}{X[c]}},
+  rowspec={X[m] *{5}{X[m]}},
+  column{1}={wd=2.7cm}, column{2-Z}={wd=0.93cm},
+  row{1}={guard}, row{2-Z}={ht=1cm, abovesep=0pt, belowsep=0pt},
+  hline{2}={1-Z}{},
+  vline{2}={1-Z}{}
+}
+                                  & Java & Kotlin & Python & Scala & Erlang & Elixir & Haskell & OCaml \\
+Class / Type Class / Module       & \x   & \x     & \x     & \x    &        & \x     & \x      &       \\
+Atom / Constant                   &      &        &        &       & \x     & \x     &         &       \\
+Data Type Constructor             &      &        &        &       &        &        & \x      & \x    \\
+Exception Inheritance             & \x   & \x     & \x     & \x    &        &        & \x      &       \\
+Checked by Default                & \x   &        &        &       &        &        &         &       \\
+\end{tblr}
+\caption{Summary of Exception Representation and Properties of some Programming Languages}
+\label{table:elanguages}
+\end{table*}
+
+The programming languages that can use exceptions represent them in different ways and share some important properties, summarized in Table \ref{table:elanguages}.
+All of these languages support both built-in and user-defined exceptions, which can also be handled.
+Object-oriented languages often use exceptions as object classes (e.g. Java~\cite{javabook}, Kotlin~\cite{kotlineh}, Python~\cite{pythoneh}, Scala~\cite{scalabook}).
+One useful property of exceptions is inheritance.
+Bruno Cabral and Paulo Marques~\cite{ehfieldstudy} demonstrated that programmers are concerned with throwing the exceptions that best fit the situation, but are not so concerned with implementing handling code.
+Exception inheritance allows exceptions to be grouped together under another exception, and a method that does not need to handle each and every possible exceptional case, or has the same handler for them, can simply handle an exception at the top of the hierarchy and all others under it will be handled as well, reducing boilerplate code.
+Object classes trivially allow exception inheritance since a class can already inherit attributes and methods from another class by extending them.
+Similarly, Elixir~\cite{elixirbookeh} uses modules with defexception inside them, which receives a list of fields for the exceptions.
+Elixir also provides exceptions as atoms/constants from Erlang~\cite{erlangbookeh}, which can only be of one of three predefined classes: \throwb, \exitb~or \erlangerrorb.
+Haskell~\cite{haskelleh} offers a type class Exception, which is a form of ad-hoc polymorphism~\cite{haskelladhocpoly} that can be instantiated with a data type.
+This data type is then encapsulated in the root exception and its constructors can be thrown and caught in the code.
+A hierarchy of exceptions can be defined by wrapping to / unwrapping from the immediate super exception (functions toException and fromException, implemented while creating the exception instance).
+OCaml~\cite{ocamleh} offers a data type exn, which can be extended with new exceptions and their payload types, but it does not provide inheritance.
+From these languages, only Java exceptions are checked by default.
+Checked exceptions~\cite{javabook} need to be declared in the signature of the methods that can raise them and the compiler checks for missing exceptions in the signatures.
+This avoids programmers forgetting to handle exceptions, leading to more robust and reliable code and helping with documentation, but they are not flexible enough to support common design patterns and higher-order functions, and it can be tiresome having to write all the exceptions in the signatures, so languages often opt to not include checked exceptions~\cite{checkedexceptions}.
+FreeST currently has no classes, type classes and subtyping (since it is undecidable~\cite{freestsubtyping}), but allowing user-defined exceptions would let programmers express the exact failure that occured depending on the context, inheritance would reduce boilerplate code, and checked exceptions would introduce compile-time guarantees that all checked exceptions are either handled or declared to be raised in the method, so it is crucial to choose the right representation that allows these properties while minimizing their drawbacks.
 
 \subsection{Previous Work on Exceptional Session Types}
 
