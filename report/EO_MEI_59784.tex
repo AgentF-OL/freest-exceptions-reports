@@ -37,7 +37,7 @@
 \usepackage{pifont} % for the checkmarks
 \usepackage{tabularray} % for tables
 \UseTblrLibrary{siunitx}
-\usepackage{pdflscape} % for landscape pages
+\usepackage{listingsutf8} % for code
 
 % Template
 \NewEnviron{template}
@@ -46,6 +46,23 @@
       \BODY
     \end{tcolorbox}
   }
+
+% Listings
+\lstset{
+  basicstyle=\small\ttfamily,
+  language=haskell,
+  deletekeywords={zero,exp,succ,pred,List,print},
+  % FreeST
+  morekeywords={channel,fork,send,receive,select,case,of,sendType,receiveType,close,wait,send\_,receive\_,select\_,Close,Wait,Skip,Dual,forall,exists,let,in,try,as,unless,raise,type,data,exception},
+  deletekeywords={Read},
+  literate=
+    {*}{$*$}1
+    {->}{$\rightarrow$}2
+    {-1->}{$-1-\rangle$}4
+    {-*->}{$-*-\rangle$}4
+    {<-}{$\leftarrow$}2
+    {lambda}{$\lambda$}1
+}
 
 \newcommand{\zap}{\text{\faBoltLightning}}
 \newcommand{\x}{\ding{55}}
@@ -142,6 +159,7 @@
 \newcommand{\elsebb}{\syntax{else}}
 \newcommand{\joinb}{\syntax{join}}
 \newcommand{\awaitb}{\syntax{await}}
+\newcommand{\asb}{\syntax{as}}
 \newcommand{\inb}{\syntax{in}}
 \newcommand{\otherwiseb}{\syntax{otherwise}}
 \newcommand{\unlessb}{\syntax{unless}}
@@ -149,6 +167,7 @@
 \newcommand{\forb}{\syntax{for}}
 \newcommand{\yieldb}{\syntax{yield}}
 \newcommand{\dob}{\syntax{do}}
+\newcommand{\channelb}{\syntax{channel}}
 
 \newcommand{\etal}{\textit{et al.}}
 \newcommand{\simon}{Simon Fowler \etal}
@@ -417,7 +436,7 @@ An uncaught exception zaps the continuation of the function and, if it happened 
 Unlike FreeST, the rules here need both channels to be closed at the same time, so some work is also needed to adapt this.
 Zapped endpoints are garbage collected when both sides are zapped and the buffer is empty.
 
-\section{«Other Section(s) as Appropriate»} \label{sec:work1}
+\section{Solution for FreeST} \label{sec:work1}
 
 \begin{template}
   The report should include one or more sections providing a detailed description of the problem you are addressing in the project and your plan to tackle it. Use appropriate section titles for what is presented. 
@@ -428,6 +447,145 @@ Zapped endpoints are garbage collected when both sides are zapped and the buffer
   
   In case you already have some preliminary results, consider to include a section devoted to them. This section should  describe the work already carried out, what data has already been collected, what analysis and designs have already been done, what methods have been used, what programs and/or preliminary results already exist, etc.
 \end{template}
+
+The proposed solution follows from \simon's work on exceptional session types extended with exceptions~\cite{exceptionssessiontypes} and three examples of the new FreeST syntax can be found in Figure~\ref{code:examples}.
+
+\begin{figure*}[]
+  \centering
+  \tabskip=0pt
+
+  \valign{#\cr
+    \hbox{
+      \begin{subfigure}{0.53\textwidth}
+        \centering
+        \begin{lstlisting}
+          try
+            raise #CustomException 42
+          as res in
+            print res
+          unless
+            #CustomException n -> print n
+            #Exception -> print "Failure"
+        \end{lstlisting}
+        \caption{Local Exception Handling and Raise}
+        \label{code:local}
+      \end{subfigure}
+    }\vfill
+    \hbox{
+      \begin{subfigure}{0.53\textwidth}
+        \centering
+        \begin{lstlisting}
+          exception #SuperException String
+          exception #SubException <-
+            #SuperException Int
+        \end{lstlisting}
+        \caption{Exception Declaration}
+        \label{code:declaration}
+      \end{subfigure}
+    }\cr
+    \noalign{\hfill}
+    \hbox{
+      \begin{subfigure}{0.45\textwidth}
+        \centering
+        \begin{lstlisting}
+          type C = !Int ; Wait
+      
+          sendInt : C -> ()
+          sendInt c = cancel c
+          
+          receiveInt : Dual C -> Maybe Int
+          receiveInt c =
+            try
+              receiveAndClose c
+            as n in
+              Just n
+            unless
+              _ -> Nothing
+          
+          _ =
+            forkWith sendInt
+              |> receiveInt
+              |> print
+        \end{lstlisting}
+        \caption{Exception Handling Between Threads and Cancel}
+        \label{code:remote}
+      \end{subfigure}
+    }\cr
+  }
+
+  \caption{FreeST Examples}
+  \label{code:examples}
+\end{figure*}
+
+\subsection{Local Exception Handling}
+
+Figure~\ref{code:local} demonstrates the new FreeST syntax for handling exceptions.
+Exceptions are handled with a \tryb-\inb-\unlessb~expression, where the \tryb~block contains the code that can fail, the \inb~block is executed if there was no unhandled failure in the \tryb~block, and the \unlessb~block contains each exception to handle and the respective handler.
+The \asb~$p$~section binds the result of the \tryb~(if successful) in the pattern $p$ for the \inb~block.
+Exceptions can be explicitly raised with a \raiseb~expression or implicitly by calling a method that raises an exception.
+In this example, an exception CustomException is raised in the \tryb~block, which is caught and handled in the first case of the \unlessb~block.
+An unhandled exception in an inner \tryb~expression propagates to an outer \tryb, if there is one.
+If there is no outer \tryb, it keeps propagating up the call stack until failing with an error message containing the exception and the location of the failure in the code.
+
+\subsection{Exception Handling Between Threads}
+
+Forked threads fail silently from an exception: they show it on the terminal but allow the other threads to keep executing, so that they can handle the failure as well, if needed, to increase the robustness and reliability of the whole program.
+For the other threads to be aware of a failure, the failing thread needs to zap the free variables of the current evaluation context.
+Zapping an evaluation context is a special runtime method that sends a warning from every free channel endpoint in the evaluation context to the other endpoint, recursively checking the buffers for other endpoints as well.
+When the other side receives this warning from any input operation, a special built-in exception is raised, which can be caught and handled if the input operation is inside a \tryb~block.
+All communication before the point of failure is done normally: all values in the buffer sent before the point of failure are received, so that the channel protocol is still followed until the point of failure.
+Additionally, channel protocols can be explicitly cancelled with a built-in function \cancelb.
+Figure~\ref{code:remote} shows an example of using \cancelb.
+This function zaps the endpoint it is applied to, allowing the programmer to cancel the protocol in case of an unexpected condition, while also satisfying linearity.
+In this example, one thread executes function sendInt, while another executes receiveInt.
+Function sendInt does not send an integer and instead cancels the channel.
+This raises an exception on the other side of the communication while it is waiting to receive an integer, which is caught and handled in the general case of the \unlessb~block.
+
+\subsection{Shared Channel Cancellation}
+
+Besides linear channels that must be used exactly once, FreeST also provides shared channels, which are unrestricted (they can be used $0$ or more times)~\cite{freest}.
+Although channel cancellation should be allowed for linear channels to satisfy linearity in case of failure, this does not hold in the same way for shared channels.
+For instance, let's consider a shared channel with $1$ reader and $2$ writers.
+If one of the writers fails and cancels the channel (explicitly or implicitly through zap), the reader would receive the warning and either handle the failure or fail as well, but there is another writer that could have communicated with the reader.
+Similarly, in a situation with only $1$ reader and $1$ writer, if the writer fails, we cannot assume in a distributed system that there won't be another writer soon in the future that uses the endpoint to continue the communication.
+
+\simon~\cite{exceptionssessiontypes} have an extension for access points, from which threads can request/accept a linear session and it can be used multiple times.
+This is similar to using shared channels to establish a linear session between two threads, so shared channels are more general than access points.
+In \simon's extension, an access point contains two sets of endpoints to be matched together, updated during request/accept operations, and an exception is raised when each set only has one more endpoint to be matched (one of which was zapped).
+This extension does not consider cancellation of access points, only of the linear sessions to match, so it is not used for this project.
+
+In a distributed system, each thread would need to have a global view of which threads have access to the shared channel.
+Intuitively, this could be accomplished by storing all threads with access to the endpoint in $2$ lists, one for each side of the communication, and having a new operation to register a thread with the shared channel, which would broadcast a join message to the current threads to update one of the lists.
+Cancellation would then be the opposite operation: broadcast a leave message to remove from a list, zapping the channel if one of the lists is empty after a timeout.
+This can solve the second example, as cancellation only has effect after a timeout, in which another writer could join the system.
+This almost solves the first example, but since shared channels are unrestricted, a thread could register itself but never use the endpoint, so the remaining writer would never communicate with the reader, which would then wait forever.
+No better solution has been found to allow shared channel cancellation.
+Therefore, shared channel cancellation is implemented as a no-op and should simply raise a timeout exception if the reader does not receive anything in a set amount of time.
+
+This raises another problem: the runtime BIF \cancelb~has a different effect depending on the multiplicitly of the session (linear or unrestricted).
+This information is computed in the kind of the session and used during type checking, but types and kinds are removed during program evaluation.
+Since a \channelb~expression receives the type of the channel as argument and this type always has a kind associated at runtime, the multiplicity of the channel value can be stored to distinguish between linear and shared channels at channel creation.
+
+This raises yet another problem: session types can change multiplicity after creation (e.g. !Bool ; $*$?Int is a session type that starts linear and after sending a boolean value, it changes to unrestricted).
+This multiplicity change can only happen from linear to unrestricted since unrestricted protocols do not advance further after an operation (e.g. $*$!Int ; ?Bool never reaches a ?Bool session).
+The only way to allow sessions to change multiplicity would be to store the type of the channel instead of the multiplicity and update the type after each operation applied to the channel, but this goes against FreeST's philosophy that types are erased at runtime.
+To allow the distinction between linear and unrestricted channels for the \cancelb~BIF without introducing types at runtime, FreeST cannot allow channels to change multiplicity.
+Use cases that would need a session to change multiplicity can be rewritten by creating an unrestricted session (e.g. !Bool ; $*$?Int can be rewritten as !Bool ; !($*$?Int), where the session remains linear throughout the protocol and a shared channel is created to deal with what would be the unrestricted section of the protocol).
+
+\subsection{Exception Representation, Declaration and Subexceptioning}
+
+FreeST allows types and data types to be declared in a module, which are stored inside that module~\cite{freest}.
+Exceptions follow this same approach, presented in Figure~\ref{code:declaration}.
+Programmers can declare their own exceptions along with their immediate exception supertype (the root exception if not specified) and the types of its own payload.
+Exceptions inherit all payload types of their immediate super exception (and so on until the root exception), as expected of a subtyping relation: the subtype can have the same or more fields.
+Allowing exceptions to have multiple times in their payload empowers programmers with more expressivity in their exception definitions.
+In this example, exception SuperException has supertype Exception, since it is not specified, with payload String, and exception SubException has supertype SuperException, with payload String (from the supertype) and Int.
+The '\#' symbol behind an exception is used to distinguish exceptions from data type constructors.
+
+With subtyping, the \unlessb~blocks, function clauses and \caseb~expressions can match a given exception with the first exception that is either that same exception or a super exception of it, which reduces boilerplate code if the programmer is interested in handling only the root of a hierarchy and not every specific scenario.
+The problem with this approach is that FreeST is currently not equiped with a subtyping algortihm, as it was proven undecidable with width-subtyping in external choices~\cite{freestsubtyping}, and neither does it have ad-hoc polymorphism (e.g. Haskell's type classes).
+This subtyping solution is intended to be expressive enough to work for exceptions in the \unlessb~blocks, function clauses, \caseb~expressions, and applications (including exceptions in the payload of other exceptions).
+It is not a complete subtyping relation for all FreeST constructs (e.g. function and output channel subtyping, as they invert the relation's direction) and it is only available for exceptions, hence the different name: subexceptioning.
 
 \section{Forthcoming Work and Conclusions} \label{sec:conclusions}
 
