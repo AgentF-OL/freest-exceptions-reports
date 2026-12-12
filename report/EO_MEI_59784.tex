@@ -34,10 +34,13 @@
 \usepackage{xcolor}
 \usepackage{tcolorbox}
 \usepackage{fontawesome7} % for the zap icon
+\usepackage{upgreek}
+\usepackage{scalerel}
 \usepackage{pifont} % for the checkmarks
 \usepackage{tabularray} % for tables
 \UseTblrLibrary{siunitx}
 \usepackage{listingsutf8} % for code
+\usepackage{mathpartir} % for inference rules
 
 % Template
 \NewEnviron{template}
@@ -64,14 +67,20 @@
     {lambda}{$\lambda$}1
 }
 
-\newcommand{\zap}{\text{\faBoltLightning}}
 \newcommand{\x}{\ding{55}}
+
+\newcommand{\zap}{\text{\faBoltLightning}}
+\newcommand{\zaparrow}{\overset{\zap}{\rightarrow}}
+\newcommand{\sugar}{\overset{\triangle}{=}}
+\newcommand{\modarrow}{\rightarrow_{\text{mod}}}
 
 \newcommand{\un}{\text{un}}
 \newcommand{\lin}{\text{lin}}
 \newcommand{\Skip}{\text{Skip}}
 \newcommand{\Dual}{\text{Dual}}
-\newcommand{\fn}{\text{fn}}
+\newcommand{\fv}{\text{fv}}
+\newcommand{\handled}{\text{handled}}
+\newcommand{\dom}{\text{dom}}
 
 \newcommand{\mbf}[1]{\mathbf{#1}}
 \newcommand{\channel}{\mbf{channel}}
@@ -85,18 +94,21 @@
 \newcommand{\receiveType}{\mbf{receiveType}}
 \newcommand{\select}{\mbf{select}}
 \newcommand{\case}{\mbf{case}}
-\newcommand{\caseLabel}[6]{\mbf{case}~#5~\mbf{of}~\{#3\&#4_#1~#5_#1 \rightarrow #6_#1\}^{#1 \in 1..#2}}
+\newcommand{\caseLabel}[5]{\mbf{case}~#2~\mbf{of}~\{\&#3_#1~#4_#1 \rightarrow #5_#1\}_#1}
 \newcommand{\cancel}{\mbf{cancel}}
 \newcommand{\rraise}{\mbf{raise}}
-\newcommand{\try}[2]{\mbf{try}~#1~\mbf{otherwise}~#2}
-\newcommand{\tryin}[4]{\mbf{try}~#1~\mbf{as}~#2~\mbf{in}~#3~\mbf{otherwise}~#4}
+\newcommand{\try}[2]{\mbf{try}~#1~\mbf{unless}~#2}
+\newcommand{\tryin}[4]{\mbf{try}~#1~\mbf{as}~#2~\mbf{in}~#3~\mbf{unless}~#4}
 \newcommand{\lett}[3]{\mbf{let}~#1 = #2~\mbf{in}~#3}
+\newcommand{\caseOf}[2]{\mbf{case}~#1~\mbf{of}~#2}
 \newcommand{\Ckind}{\mbf{C}}
 \newcommand{\Skind}{\mbf{S}}
 \newcommand{\Tkind}{\mbf{T}}
 \newcommand{\End}{\text{End}}
 \newcommand{\Close}{\text{Close}}
 \newcommand{\Wait}{\text{Wait}}
+\newcommand{\Exception}{\text{Exception}}
+\newcommand{\exception}{\mbf{exception}}
 
 \newcommand{\mcal}[1]{\mathcal{#1}}
 \newcommand{\eq}{\equiv}
@@ -115,8 +127,8 @@
 \newcommand{\run}[2]{#1~[#2]}
 
 \newcommand{\toparrow}[1]{\overrightarrow{#1}}
-\renewcommand{\vv}{\toparrow{V}}
-\newcommand{\ww}{\toparrow{W}}
+\newcommand{\vvv}{\toparrow{V}}
+\newcommand{\www}{\toparrow{W}}
 \newcommand{\buf}[5]{#1(#2) \overset{#3}{\leftrightsquigarrow} #4(#5)}
 \newcommand{\eos}{\text{EOS}}
 
@@ -132,11 +144,15 @@
 
 \newcommand{\typectx}{\Gamma}
 \newcommand{\kindctx}{\Delta}
+\newcommand{\xctx}{\raisebox{2pt}{\chi}}
+\newcommand{\xdecls}{\raisebox{2pt}{\chi}}
+\newcommand{\sub}{<:\!\xdecls~}
 \newcommand{\bind}[3]{#1,#2\! : #3}
 \newcommand{\empt}{\scalerel*{\mcal{E}}{\epsilon}}
 \newcommand{\typing}[3]{#1 \vdash #2\! : #3}
 
 \newcommand{\abs}[4]{\lambda_#1 #2\! : #3.#4}
+\newcommand{\typeabs}[3]{\Lambda #1\! : #2.#3}
 \newcommand{\pair}[2]{#1 \times #2}
 
 \newcommand{\rrule}[1]{\textsc{\text{#1}}}
@@ -171,6 +187,7 @@
 
 \newcommand{\etal}{\textit{et al.}}
 \newcommand{\simon}{Simon Fowler \etal}
+\newcommand{\bernardo}{Bernardo Almeida \etal}
 
 %% end of the preamble, start of the body of the document source.
 \begin{document}
@@ -430,13 +447,13 @@ The main problem is that the protocols for these session types are linear, meani
 \simon~propose a \tryb-\inb-\otherwiseb~syntax, where \tryb~has the code that can fail, \inb~has code that is executed only if \tryb~was successful, similarly to Python's \elseb~block, and \otherwiseb~handles any exception that was raised during the \tryb~block.
 It also proposes an extension that replaces \otherwiseb~with \unlessb, which allows the programmer to catch specific exceptions.
 Exceptions are raised with \raiseb~and session type protocols are cancelled with \cancelb.
-Cancelled channel endpoints are zapped, a runtime syntax which indicates that its buffer needs to be cleared, meaning that every element inside (including other channel endpoints) need to be zapped as well.
+Cancelled channel endpoints are zapped, a runtime syntax which indicates that its buffer needs to be cleared, meaning that every element inside (including other channel endpoints) needs to be zapped as well.
 If the other side of the communication tries to receive something or close the channel, but its buffer is empty and the other endpoint was cancelled, then it will automatically zap its endpoint and raise an exception.
 An uncaught exception zaps the continuation of the function and, if it happened in the main thread, halts the program.
 Unlike FreeST, the rules here need both channels to be closed at the same time, so some work is also needed to adapt this.
 Zapped endpoints are garbage collected when both sides are zapped and the buffer is empty.
 
-\section{Solution for FreeST} \label{sec:work1}
+\section{Solution for FreeST} \label{sec:solution}
 
 \begin{template}
   The report should include one or more sections providing a detailed description of the problem you are addressing in the project and your plan to tackle it. Use appropriate section titles for what is presented. 
@@ -517,7 +534,7 @@ The proposed solution follows from \simon's work on exceptional session types ex
   \label{code:examples}
 \end{figure*}
 
-\subsection{Local Exception Handling}
+\subsection{Local Exception Handling} \label{sec:local}
 
 Figure~\ref{code:local} demonstrates the new FreeST syntax for handling exceptions.
 Exceptions are handled with a \tryb-\inb-\unlessb~expression, where the \tryb~block contains the code that can fail, the \inb~block is executed if there was no unhandled failure in the \tryb~block, and the \unlessb~block contains each exception to handle and the respective handler.
@@ -527,7 +544,7 @@ In this example, an exception CustomException is raised in the \tryb~block, whic
 An unhandled exception in an inner \tryb~expression propagates to an outer \tryb, if there is one.
 If there is no outer \tryb, it keeps propagating up the call stack until failing with an error message containing the exception and the location of the failure in the code.
 
-\subsection{Exception Handling Between Threads}
+\subsection{Exception Handling Between Threads} \label{sec:remote}
 
 Forked threads fail silently from an exception: they show it on the terminal but allow the other threads to keep executing, so that they can handle the failure as well, if needed, to increase the robustness and reliability of the whole program.
 For the other threads to be aware of a failure, the failing thread needs to zap the free variables of the current evaluation context.
@@ -541,7 +558,7 @@ In this example, one thread executes function sendInt, while another executes re
 Function sendInt does not send an integer and instead cancels the channel.
 This raises an exception on the other side of the communication while it is waiting to receive an integer, which is caught and handled in the general case of the \unlessb~block.
 
-\subsection{Shared Channel Cancellation}
+\subsection{Shared Channel Cancellation} \label{sec:sharedcancel}
 
 Besides linear channels that must be used exactly once, FreeST also provides shared channels, which are unrestricted (they can be used $0$ or more times)~\cite{freest}.
 Although channel cancellation should be allowed for linear channels to satisfy linearity in case of failure, this does not hold in the same way for shared channels.
@@ -572,7 +589,7 @@ The only way to allow sessions to change multiplicity would be to store the type
 To allow the distinction between linear and unrestricted channels for the \cancelb~BIF without introducing types at runtime, FreeST cannot allow channels to change multiplicity.
 Use cases that would need a session to change multiplicity can be rewritten by creating an unrestricted session (e.g. !Bool ; $*$?Int can be rewritten as !Bool ; !($*$?Int), where the session remains linear throughout the protocol and a shared channel is created to deal with what would be the unrestricted section of the protocol).
 
-\subsection{Exception Representation, Declaration and Subexceptioning}
+\subsection{Exception Representation, Declaration and Subexceptioning} \label{sec:exceptions}
 
 FreeST allows types and data types to be declared in a module, which are stored inside that module~\cite{freest}.
 Exceptions follow this same approach, presented in Figure~\ref{code:declaration}.
@@ -586,6 +603,305 @@ With subtyping, the \unlessb~blocks, function clauses and \caseb~expressions can
 The problem with this approach is that FreeST is currently not equiped with a subtyping algortihm, as it was proven undecidable with width-subtyping in external choices~\cite{freestsubtyping}, and neither does it have ad-hoc polymorphism (e.g. Haskell's type classes).
 This subtyping solution is intended to be expressive enough to work for exceptions in the \unlessb~blocks, function clauses, \caseb~expressions, and applications (including exceptions in the payload of other exceptions).
 It is not a complete subtyping relation for all FreeST constructs (e.g. function and output channel subtyping, as they invert the relation's direction) and it is only available for exceptions, hence the different name: subexceptioning.
+
+\section{Formalization} \label{sec:formalization}
+
+Next follows the formalization of the solution detailed in Section~\ref{sec:solution}.
+This is a simplification of the calculus from both \simon~\cite{exceptionssessiontypes}, which this project extends, and \bernardo~\cite{freestsyntax}, to approach the FreeST syntax and rules.
+
+\subsection{Syntax} \label{sec:syntax}
+
+\begin{figure*}
+  \centering
+
+  \begin{align*}
+    & \text{Multiplicity}           &~ \m       & ::= \un~|~\lin                                                                                                          \\
+    & \text{Basic Kinds}            &~ \bkind   & ::= \Ckind~|~\Skind~|~\Tkind                                                                                            \\
+    & \text{Kinds}                  &~ \kind    & ::= \bkind^\m                                                                                                           \\
+    & \text{Polarity}               &~ \pol     & ::= \m!~|~\m?                                                                                                           \\
+    & \text{View}                   &~ \view    & ::= \m\!\viewsend~|~\m\viewreceive                                                                                      \\
+    & \text{Channel End}            &~ \End     & ::= \Close~|~\Wait                                                                                                      \\
+    & \text{Types}                  &~ \T,U     & ::= ()~|~\pair{\T}{U}~|~\T \rightarrow_\m U~|~X^t                                                                       \\
+                                  &&& \phantom{~::=~} \Skip~|~\pol\T~|~\view\record~|~\End~|~\T~;~U                                                                       \\
+                                  &&& \phantom{~::=~} \foralll{a}{\kind}{\T}~|~\recursion{a}{\kind}{\T}~|~a                                                               \\
+    & \text{Kinding contexts}       &~ \kindctx & ::= \empt~|~\bind{\kindctx}{a}{\kind}                                                                                   \\
+    & \text{Exception Declarations} &~ \xdecls  & ::= \Exception\!: (\Exception,[])~|~\bind{\xdecls}{X^t}{(X^{tS},[T_i]_i)}                                               \\
+    & \text{Variables}              &~ x,y,a,b                                                                                                                            \\
+    & \text{Values}                 &~ V,W      & ::= x~|~\abs{\m}{x}{\T}{M}~|~\typeabs{a}{\kind}{V}~|~()~|~(V,W)~|~\lbl~|~\zap~|~X^v                                     \\
+    & \text{Terms}                  &~ L,M,N    & ::= V~|~M~N~|~(M,N)~|~\lett{()}{M}{N}~|~\lett{(x,y)}{M}{N}~|~\caseOf{M}{\{\{x_j\}_i \rightarrow N_i\}_i}                \\
+                                  &&& \phantom{~::=~} \channel~@\T~|~\fork~M~|~\send~M~N~|~\receive~M~|~\sendType~@\T~M~|~\receiveType~M                                  \\
+                                  &&& \phantom{~::=~} \select~\lbl~M~|~\close~M~|~\wait~M~|~\cancel~M~|~\rraise~M~|~\tryin{L}{x}{M}{H}~|~X^e                              \\
+    & \text{Exception Handlers}     &~ H        & ::= \{X^v_i~\{x_{j}\}_{ji} \mapsto N_i\}_i                                                                              \\
+    & \text{Typing contexts}        &~ \typectx & ::= \empt~|~\bind{\kindctx}{x}{\T}                                                                                      \\
+    & \text{Configurations}         &~ \C,\D,\E & ::= M~|~(va)\C~|~\C~||~\D~|~\buf{a}{\vvv}{\m}{b}{\www}                                                                  \\
+    & \text{Evaluation contexts}    &~ E        & ::= []~|~E~M~|~V~E~|~(E,M)~|~(V,E)~|~\lett{()}{E}{M}~|~\lett{(x,y)}{E}{M}~|~\caseOf{E}{\{\{x_j\}_i \rightarrow M_i\}_i} \\
+                                  &&& \phantom{~::=~} \fork~E~|~\send~E~M~|~\send~V~M~|~\receive~E~|~\sendType~@\T~E~|~\receiveType~E                                     \\
+                                  &&& \phantom{~::=~} \select~\lbl~E~|~\close~E~|~\wait~E~|~\cancel~E~|~\rraise~E~|~\tryin{E}{x}{M}{H}                                    \\
+    & \text{Pure contexts}          &~ P        & ::= \text{same as}~E~(\text{replacing}~E~\text{with}~P)~\text{without the \tryb~expression}                             \\
+    & \text{Configuration contexts} &~ \G       & ::= []~|~(va)\G~|~\G~||~\C
+  \end{align*}
+  \hrule
+  \begin{flushleft}\textbf{Syntactic Sugar}\end{flushleft}
+  \begin{minipage}{0.6\textwidth}
+    \centering
+    \begin{align*}
+      && T \rightarrow U & \sugar T \rightarrow_\un U                                                        \\
+      && M~;~N           & \sugar \lett{()}{M}{N}                                                            \\
+      && \zap \vvv       & \sugar \zap V_1~;~\ldots~;~\zap V_n && \text{where}~\vvv = V_1 \cdots V_n         \\
+      && \zap V          & \sugar \zap a_1~;~\ldots~;~\zap a_n && \text{where}~\{a_1,~\ldots,~a_n\} = \fv(V) \\
+      && \zap E          & \sugar \zap a_1~;~\ldots~;~\zap a_n && \text{where}~\{a_1,~\ldots,~a_n\} = \fv(E)
+    \end{align*}
+  \end{minipage}
+
+  \caption{Runtime Syntax}
+  \label{rules:syntax}
+\end{figure*}
+
+Figure~\ref{rules:syntax} shows the simplified runtime syntax for this project.
+
+The kind $\kind$~of a type is given by its basic kind, which is either $\Tkind$~for functional types, $\Skind$~for session types, or $\Ckind$~for channel types (which are closed at the end), and given by its multiplicity, which is either $\un$~for unrestricted types or $\lin$~for linear types.
+For functional types we have unit ($()$), pairs ($\pair{\T}{U}$), linear and unrestricted functions ($\T \rightarrow_\m U$) and exception names ($X^t$).
+An exception name can be a type, value or term depending on the context, so the symbol at the top is used to better distinguish between them.
+When this symbol includes an $S$, it refers to a supertype exception.
+For session types we have the neutral session type ($\Skip$), output messages ($!$), input messages ($?$), internal choices ($\viewsend\record$), external choices ($\viewreceive\record$), channel closing ($\Close$), waiting for channel closing ($\Wait$) and sequencial composition ($\T~;~U$).
+The syntax includes universal types ($\foralll{a}{\kind}{\T}$) and recursive types ($\recursion{a}{\kind}{\T}$), which are both functional and session, and $a$~is a type variable.
+The kinding context $\kindctx$~stores bindings from type variables to their respective kind.
+
+Exception declarations are stored in $\xdecls$~which associates each exception name with a pair containing the exception supertype (Exception if not specified) and a list with all the specific payload types of the declared exception.
+The exception declarations start with the root exception, mapping to itself with no payload types, to avoid redeclarations of the root exception.
+
+For values, which can be sent and received from the channel buffers, we include variables ($x,y$~or $a,b$~for session endpoints), expression abstraction ($\abs{\m}{x}{\T}{M}$), type abstraction ($\typeabs{a}{\kind}{V}$), unit ($()$), pairs of values ($(V,W)$), labels of choices ($\lbl$), the raise/cancel warning value zap ($\zap$) and exception names ($X^v$).
+The terms can be values, applications ($M~N$), pairs ($(M,N)$), let expressions ($\lett{()}{M}{N}$~or $\lett{(x,y)}{M}{N}$), case expressions ($\caseOf{M}{\{\{x_j\}_i \rightarrow N_i\}_i}$), built-in functions for session types (channel creation of a given type, thread forking, sending/receiving a value to/from an endpoint, sending/receiving a type to/from an endpoint, selecting a label from an internal choice, closing/waiting for the closing of a channel and cancelling a session), raise expressions for an exception ($\rraise~M$), try expressions ($\tryin{L}{x}{M}{H}$), and exception names ($X^e$).
+The \unlessb~block of try expressions uses exception handlers, which associate exceptions and the variables binded to the expected payload of the exception with the respective handler expression.
+The typing context $\typectx$~stores bindings from expression variables to their respective type.
+
+Configurations (processes/threads) include terms, channel restrictions binding an endpoint in a process ($(va)\C$), parallel compositions of configurations ($C~||~D$), and buffers ($\buf{a}{\vvv}{\m}{b}{\www}$) containing the sequence of values $\vvv$~for endpoint $a$, the sequence of values $\www$~for endpoint $b$~and the multiplicity of the session $\m$~to decide if the cancel operation has any effect (Section~\ref{sec:sharedcancel}).
+To simplify the syntax, this multiplicity is used to distinguish between the linear and unrestricted session built-in operations (e.g. $\send$~and $\send\_$).
+
+Evaluation contexts follow left-to-right call-by-value term evaluation, and pure contexts are those evaluation contexts without $\tryb$~expressions.
+Configuration contexts reduce under channel restrictions and parallel composition.
+
+Some syntactic sugar is also included to simplify the following rules.
+An arrow of an unrestricted function does not need to include $\un$, the sequencing of terms ($M~;~N$) corresponds to a let expression $\lett{()}{M}{N}$, $\zap \vvv$ corresponds to zapping all values of the sequence, and $\zap V$/$\zap E$~correspond to zapping all free variables of the value/evaluation context, denoted by function $\fv$.
+The zapping of a variable is explained in Section~\ref{sec:semantics}.
+
+\subsection{Auxiliary Functions} \label{sec:auxfunctions}
+
+This section describes the implementation of some functions in Figure~\ref{rules:auxfunctions}, which will be used in the rules of the following sections.
+
+\begin{figure*}
+  \centering
+  
+  \begin{subfigure}{0.33\textwidth}
+    \centering
+    \begin{align*}
+      \Sigma(&\xdecls,X) = \caseOf{\xdecls(X)}{\\
+        & (\Exception,\text{ts}) \rightarrow \text{ts} \\
+        & (X^S,\text{ts}) \rightarrow \Sigma(\xdecls,X^S) \cdot \text{ts}
+      }
+    \end{align*}
+    \caption{All Payload Types of an Exception}
+    \label{rules:payload}
+  \end{subfigure}
+  ~
+  \begin{subfigure}{0.33\textwidth}
+    \centering
+    \begin{align*}
+      X_1 \sub X_2 &=      X_1 == X_2                                       \\
+                   &\vee   (X_1 \not= \Exception                            \\
+                   &\wedge \lett{(X_1^S,\text{ts})}{\xdecls(X_1)}{X_1^S \sub X_2})
+    \end{align*}
+    \caption{Subexception Check}
+    \label{rules:subexception}
+  \end{subfigure}
+
+  \begin{subfigure}{0.8\textwidth}
+    \centering
+    \begin{align*}
+      & \handled(P) = \emptyset \quad\quad\quad\quad\quad \handled(\tryin{E}{x}{M}{H}) = \handled(E) \cup \dom(H) \\
+      & \handled(E_1) = \handled(E_2), \quad \text{if}~E_1~\text{is not a}~\mbf{try}~\text{and}~E_2~\text{is the immediate subcontext of}~E_1
+    \end{align*}
+    \caption{Exceptions Handled in an Evaluation Context}
+    \label{rules:handled}
+  \end{subfigure}
+
+  \caption{Auxiliary Functions}
+  \label{rules:auxfunctions}
+\end{figure*}
+
+Function $\Sigma$~in Figure~\ref{rules:payload} returns the list of all types in the payload of the given exception, recursively obtaining the types of the superexception, according to the exception declarations, until reaching the root exception.
+
+Function $\sub$~in Figure~\ref{rules:subexception} checks if the first exception is a subexception of the second, which is true if either they share the same name or the first can recursively reach the second through the exception declarations.
+An additional check compares the name of the current first exception with the root exception to avoid infinite loops.
+
+Function $\handled$~in Figure~\ref{rules:handled} returns all exceptions explicitly handled in an evaluation/pure context, without considering subexceptions.
+A pure context does not handle any exception, since it has no \tryb~expression, a \tryb~expression handles all exceptions handled inside the \tryb~block, including the exceptions handled in the \unlessb~block, denoted by $\dom$, and the remaining contexts handle the same exceptions as their immediate subcontext.
+
+\subsection{Module Declarations} \label{sec:moddecls}
+
+Inside a module, FreeST allows both type and data type declarations (not included in these rules).
+Now it also includes exception declarations, as presented in Figure~\ref{rules:moddecls}.
+
+\begin{figure*}
+  \centering
+  \begin{minipage}{0.6\textwidth}
+    \centering
+    \begin{align*}
+      & \exception~X \leftarrow X^S~[T_i]_i \modarrow \bind{\xdecls}{X}{(X^S,[T_i]_i)}                                    \\
+      & \phantom{E-} \lefteqn{\text{where}~X^S \in \xdecls,~X^S \not\sub X,~X^t_j \not\sub X,~\forall X^t_j \in [T_i]_i,} \\
+      & \phantom{E-\text{where}} \lefteqn{\text{and}~X~\text{not mutually recursive in}~X^{S}~\text{and names from}~[T_i]_i}
+    \end{align*}
+  \end{minipage}
+  \caption{Module Declarations}
+  \label{rules:moddecls}
+\end{figure*}
+
+Exception declarations contain the name of the exception being defined, their superexception (the root exception if not specified) and the payload types specific to the declared exception.
+All this information is then inserted in the exception declarations $\xdecls$, which is always available at both compile-time and runtime.
+To avoid having types at runtime, the payload information can be removed before runtime and the necessary auxiliary functions of Section~\ref{sec:auxfunctions} can be trivially adapted.
+
+The conditions in Figure~\ref{rules:moddecls} are verified after all declarations have been inserted into $\xdecls$.
+These conditions assure that the superexception exists in the declarations and it is not a subexception of the defined exception, no exception in the payload is a subexception, and the exception name is not mutually recursive in the superexception name and names from the payload.
+The mutually recursive condition is verified by checking if there is a strongly-connected component where the declared exception name belongs (with more than one node), in a directed graph where the nodes are the declaration names and an edge exists for all defined exceptions from the defined exception name to each declaration name mentioned in its own payload, and also from the defined exception name to its superexception name.
+This condition alone is enough to also check all the subexception conditions, but the redundancy gives more specific errors to them.
+
+\subsection{Typing Rules}
+
+Figure~\ref{rules:typing} summarizes the new typing rules for FreeST.
+
+\begin{figure*}
+  \centering
+
+  \textbf{Term Typing} \hfill \fbox{$\typing{\xdecls~|~\Delta~|~\Gamma}{M}{T}$}
+  \begin{mathpar}
+    \inferrule*[Lab=T-Cancel]
+      {\typing{\xdecls~|~\Delta~|~\Gamma}{M}{T} \\ \typing{\Delta}{T}{\Skind^{\lin}}}
+      {\typing{\xdecls~|~\Delta~|~\Gamma}{\cancel~M}{()}}
+  
+    \inferrule*[Lab=T-Exception]
+      {\Sigma(\xdecls,~X^e) = [T_1,~\ldots,~T_n]}
+      {\typing{\xdecls~|~\empt~|~\empt}{X^e}{T_1 \rightarrow \ldots \rightarrow T_n \rightarrow X^t}}
+  
+    \inferrule*[Lab=S-Exception]
+      {\typing{\xdecls~|~\Delta~|~\Gamma}{M}{X^t} \\ X^t \sub X^{tS}}
+      {\typing{\xdecls~|~\Delta~|~\Gamma}{M}{X^{tS}}}
+  
+    \inferrule*[Lab=T-Raise]
+      {\typing{\xdecls~|~\Delta~|~\Gamma}{M}{\Exception^t}}
+      {\typing{\xdecls~|~\Delta~|~\Gamma}{\rraise~M}{\foralll{a}{\Tkind^\lin}{a}}}
+  
+    \inferrule*[Lab=T-TryIn]
+      {\typing{\xdecls~|~\Delta~|~\Gamma_1}{L}{\T_1} \\ \typing{\bind{\xdecls~|~\Delta~|~\Gamma_2}{x}{\T_1}}{M}{\T_2} \\ (\Sigma(\xdecls,X^v_i) = [U_j]_j \\ \typing{\bind{\xdecls~|~\Delta~|~\Gamma_2}{(x_j}{U_j)_j}}{N_i}{\T_2})_i}
+      {\typing{\xdecls~|~\Delta~|~\Gamma_1,\Gamma_2}{\tryin{L}{x}{M}{\{X^v_i~\{x_j\}_i \mapsto N_i\}_i}}{\T_2}}
+  \end{mathpar}
+
+  \caption{New Term Typing Rules}
+  \label{rules:typing}
+\end{figure*}
+
+The \cancelb~built-in function receives a term of any session type and returns unit, regardless if it is a linear or unrestricted session.
+The type of an exception term is a function that receives all terms of the expected payload types and returns a term with an exception type of the same name as the exception term.
+Rule $\rrule{S-Exception}$ is the only subexception rule, which allows a term of an exception type to be promoted to any of its superexceptions, based on the exception declarations.
+This rule is not enough to have a complete subtyping relation as explained in Section~\ref{sec:exceptions}.
+The \raiseb~expression receives a term of any exception type and has any type, so that it can be used in any context.
+The \tryb~expression has the type of both the \inb~block and all handlers in the \unlessb~block, which need to be the same.
+The type of the \tryb~block is given to $x$~for the \inb~block and all variables in the payload of each handled exception are given their expected type for the respective handler, according to the exception declarations.
+Linear terms are either used in the \tryb~block or used equally in the \inb~block and all cases of the \unlessb~block.
+
+\subsection{Operational Semantics} \label{sec:semantics}
+
+This section provides an explanation of all the new operational semantics for FreeST, which can be found in Figure~\ref{rules:semantics}.
+
+\begin{figure*}
+  \centering
+
+  \textbf{Term Reduction} \hfill \fbox{$M \rightarrow_M N$}
+  \begin{align*}
+    & \rrule{E-TryInVal} &~ \tryin{V}{x}{M}{H} &~ \rightarrow_M M\{V/x\} \\
+    & \rrule{E-Lift}     &~ \run{E}{M}         &~ \rightarrow_M \run{E}{M'}, \quad \text{if}~M \rightarrow_M M'
+  \end{align*}
+  \textbf{Configuration Equivalence} \hfill \fbox{$\C~\eq~\D$}
+  
+  \begin{center}
+  $\C~||~(\D~||~\E)~\eq~(\C~||~\D)~||~\E$
+  \hfill
+  $\C~||~\D~\eq~\D~||~\C$
+  \hfill
+  $\buf{a}{\vvv}{\m}{b}{\www}~\eq~\buf{b}{\www}{\m}{a}{\vvv}$
+  \end{center}
+  
+  \begin{center}
+  $(va)(vb)\C~\eq~(vb)(va)\C$
+  \hfill
+  $\C~||~(va)\D~\eq~(va)(\C~||~\D)$,\quad if $a \not\in \fv(\C)$
+  \end{center}
+  
+  \begin{center}
+  $()~||~\C~\eq~\C$
+  \hfill
+  $(va)(vb)(\buf{a}{\vvv}{\m}{b}{\www})~||~\C~\eq~\C$
+  \end{center}
+  
+  \textbf{Configuration Reduction} \hfill \fbox{$\C \rightarrow \D$}
+  \begin{align*}
+    & \rrule{E-Channel} \quad\quad\quad \lefteqn{\run{E}{\channel~@\T}                                                             \rightarrow (va)(vb)(\run{E}{(a,b)}~||~\buf{a}{\empt}{\text{mult}(\text{kind}(\T))}{b}{\empt}), \quad \text{where}~a,b~\text{are fresh}} \\
+    & \rrule{E-Fork}           &~ \run{E}{\fork~(\lambda x.M)}                                                                  &~ \rightarrow \run{E}{()}~||~M\{()/x\}                                                                                                     \\
+    & \rrule{E-Send}           &~ \run{E}{\send~V~a}~||~\buf{a}{\vvv}{\m}{b}{\www}                                              &~ \rightarrow \run{E}{a}~||~\buf{a}{\vvv}{\m}{b}{\www \cdot V}                                                                             \\
+    & \rrule{E-Receive}        &~ \run{E}{\receive~a}~||~\buf{a}{V \cdot \vvv}{\m}{b}{\www}                                     &~ \rightarrow \run{E}{(V,a)}~||~\buf{a}{\vvv}{\m}{b}{\www}                                                                                 \\
+    & \rrule{E-SendType}       &~ \run{E}{\sendType~@\T~a}~||~\buf{a}{\vvv}{\m}{b}{\www}                                        &~ \rightarrow \run{E}{a}~||~\buf{a}{\vvv}{\m}{b}{\www \cdot @\T}                                                                           \\
+    & \rrule{E-ReceiveType}    &~ \run{E}{\receiveType~a}~||~\buf{a}{@\T \cdot \vvv}{\m}{b}{\www}                               &~ \rightarrow \run{E}{(@\T,a)}~||~\buf{a}{\vvv}{\m}{b}{\www}                                                                               \\
+    & \rrule{E-Close}          &~ \run{E}{\close~a}~||~\buf{a}{\vvv}{\m}{b}{\www}                                               &~ \rightarrow \run{E}{()}~||~\buf{a}{\vvv}{\m}{b}{\www \cdot \eos}                                                                         \\
+    & \rrule{E-Wait}           &~ \run{E}{\wait~a}~||~\buf{a}{\eos \cdot \vvv}{\m}{b}{\www}                                     &~ \rightarrow \run{E}{()}~||~\buf{a}{\vvv}{\m}{b}{\www}                                                                                    \\
+    & \rrule{E-Select}         &~ \run{E}{\select~\lbl~a}~||~\buf{a}{\vvv}{\m}{b}{\www}                                         &~ \rightarrow \run{E}{a}~||~\buf{a}{\vvv}{\m}{b}{\www \cdot \lbl}                                                                          \\
+    & \rrule{E-Case}           &~ \run{E}{\caseLabel{i}{a}{\lbl}{a}{M}}~||~\buf{a}{\lbl_j \cdot \vvv}{\m}{b}{\www}              &~ \rightarrow \run{E}{M_j\{a/a_j\}}~||~\buf{a}{\vvv}{\m}{b}{\www}                                                                          \\
+    & \rrule{E-Cancel}         &~ \run{E}{\cancel~a}~||~\buf{a}{\vvv}{\m}{b}{\www}                                              &~ \rightarrow \run{E}{\zap a}~||~\buf{a}{\vvv}{\m}{b}{\www}                                                                                \\
+    & \rrule{E-ZapLin}         &~ \run{E}{\zap a}~||~\buf{a}{\vvv}{\lin}{b}{\www}                                               &~ \rightarrow \run{E}{\zap\vvv}~||~\buf{a}{\empt}{\lin}{b}{\www \cdot \zap}                                                                \\
+    & \rrule{E-ZapUn}          &~ \run{E}{\zap a}~||~\buf{a}{\vvv}{\un}{b}{\www}                                                &~ \rightarrow \run{E}{()}~||~\buf{a}{\vvv}{\un}{b}{\www}                                                                                   \\
+    & \rrule{E-ReceiveZap}     &~ \run{E}{\receive~a}~||~\buf{a}{\zap}{\m}{b}{\www}                                             &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\www}                                                                  \\
+    & \rrule{E-ReceiveTypeZap} &~ \run{E}{\receiveType~a}~||~\buf{a}{\zap}{\m}{b}{\www}                                         &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\www}                                                                  \\
+    & \rrule{E-WaitZap}        &~ \run{E}{\wait~a}~||~\buf{a}{\zap}{\m}{b}{\www}                                                &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\www}                                                                  \\
+    & \rrule{E-CaseZap}        &~ \run{E}{\caseLabel{i}{a}{\lbl}{a}{M}}~||~\buf{a}{\zap}{\m}{b}{\www}                           &~ \rightarrow \run{E}{\rraise~\text{CX}^e}~||~\buf{a}{\empt}{\m}{b}{\www}                                                                  \\
+    & \phantom{E-} \lefteqn{\text{where CX} = \text{SessionCancelledException}}                                                                                                                                                                                             \\
+    & \rrule{E-TryInRaise}     &~ \run{E_1}{\tryin{\run{E_2}{\rraise~(X^v~\{V_i\}_i)}}{x}{M}{H}}                                &~ \rightarrow \run{E_1}{\zap E_2~;~N\{(V_j/x_j)_j\}},                                                                                      \\
+    & \phantom{E-} \lefteqn{\text{where}~X^v \not\sub X^v_i,~\forall X^v_i \in \handled(E_2),~(X^{vS}~\{x_j\}_j \mapsto N) \in H,~X^v \sub X^{vS}~\text{and}~j \le i}                                                                                                       \\
+    & \rrule{E-Raise}          &~ \run{E}{\rraise~(X^v~\{V_i\}_i)}                                                              &~ \rightarrow (\zap V_i)_i~;~\zap E,                                                                                                       \\
+    & \phantom{E-} \lefteqn{\text{where}~X^v \not\sub X^v_i,~\forall X^v_i \in \handled(E)}                                                                                                                                                                                 \\
+    & \rrule{E-LiftC}          &~ \run{\G}{\C}                                                                                  &~ \rightarrow \run{\G}{\D}, \quad \text{if}~\C \rightarrow \D
+  \end{align*}
+
+  \caption{Operational Semantics}
+  \label{rules:semantics}
+\end{figure*}
+
+The only new term reduction rule is for successful \tryb~expressions, where the \inb~block is then evaluated with $x$~binded to the result of the \tryb~block.
+
+The rules for configuration equivalence include associativity and commutativity of configurations, commutativity of buffer configurations and channel restrictions, scope extrusion of channel restrictions, garbage collection of configurations when they finish evaluation and garbage collection of buffers that are no longer restricted in other configurations, along with the corresponding channel restrictions.
+
+The first configuration reduction rules have the expected behaviour of asynchronous non-blocking session types, now with the multiplicity of the session represented in the buffer, which remains the same throughout the protocol.
+Rule\\ \rrule{E-Channel} creates a session with two fresh endpoints that are restricted in the evaluation context and new buffer configuration, which obtains the multiplicity of the session from the kind of the session type.
+Rule \rrule{E-Fork} forks a new thread.
+Rules \rrule{E-Send}, \rrule{E-SendType}, \rrule{E-Close} and \rrule{E-Select} send a value, type, \eos~or choice label, respectively, to the buffer of the other endpoint, where \eos~is a special value used to signal termination (can be something like unit).
+The counterpart input rules \rrule{E-Receive}, \rrule{E-ReceiveType}, \rrule{E-Wait} and \rrule{E-Case} receive a value, type, \eos~or choice label, respectively, from the buffer of the specified endpoint, and rule \rrule{E-Case} additionally continues with the term that corresponds to the received label in the \caseb~expression.
+
+The remaining rules follow \simon's work~\cite{exceptionssessiontypes}, but differ in a few aspects.
+They did not formalize for choices, for sending/receiving types and for unrestricted sessions, channel closing needs to be done simultaneously on both sides, exception subtyping is not considered and exception payloads only have one term.
+Additionally, they use a new zap configuration dedicated to zapping an endpoint or evaluation context and they use this configuration to detect when a thread should raise an exception during an input operation.
+It was not clear in practice how the other side would know about the existence of this zap configuration, so this paper reformulates the zap configuration as just another value sent and received between threads.
+Rule \rrule{E-Cancel} evaluates to a special runtime term $\zap a$, where $a$~is the cancelled endpoint.
+$\zap$~can be applied to any value, which is propagated recursively and only has effect on linear sessions.
+If the session is unrestricted, rule \rrule{E-ZapUn} follows, which has no effect and simply evaluates to unit.
+Otherwise, if the session is linear, rule \rrule{E-ZapLin} follows, which zaps all the free variables in the values inside the buffer, eventually evaluating to unit, and sends a zap value to the other endpoint.
+With rules \rrule{E-ReceiveZap}, \rrule{E-ReceiveTypeZap}, \rrule{E-WaitZap} and \rrule{E-CaseZap}, all input operations first check if the received value is zap.
+If it is zap, an exception SessionCancelledException is raised.
+Otherwise, the normal rules are followed.
+Rule \rrule{E-TryInRaise} is used when an exception is raised inside a \tryb~block and this exception or any of its superexceptions is not handled in the current evaluation context of the \tryb~block, but one of them is handled in a case of this \unlessb~block.
+The evaluation zaps all free variables in the evaluation context of the \tryb~block and then continues with this handler, replacing every occurrence of the payload variables with the values of the raised exception until all are replaced.
+The values of the raised exception that do not belong to the exception of the handler are discarded (since the handler could be for a superexception with a smaller payload).
+Rule \rrule{E-Raise} is used when an exception is raised and this exception or one of its superexceptions is never handled, and this rule zaps all free variables of the values applied to the exception and zaps the evaluation context.
+
+Since, for example, both sides of the communication could decide to cancel their endpoint, or one side could never execute another input operation after the other side cancels, then it is possible that the buffers are not empty at the end of evaluation, but with a zap value inside.
+This should not be a problem since the zap was never a message specified by the session protocol, so the buffer garbage collection rule of the configuration equivalence does not specify that the buffers have to be empty.
+Additionally, since zaps are not configurations, they don't need to be garbage collected as in \simon's work.
 
 \section{Forthcoming Work and Conclusions} \label{sec:conclusions}
 
