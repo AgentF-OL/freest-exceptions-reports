@@ -188,6 +188,7 @@
 \newcommand{\etal}{\textit{et al.}}
 \newcommand{\simon}{Simon Fowler \etal}
 \newcommand{\bernardo}{Bernardo Almeida \etal}
+\newcommand{\yizhou}{Yizhou Zhang \etal}
 
 %% end of the preamble, start of the body of the document source.
 \begin{document}
@@ -208,6 +209,12 @@
 \begin{template}
   In about 10 lines, summarise the document's key elements.
 \end{template}
+Distributed applications are very prone to failures.
+FreeST is a concurrent programming language based on asynchronous session types that does not account for failures during the communication protocols.
+To build distributed applications in FreeST, it must first be able to handle these failures, which will improve the robustness and reliablity of its programs.
+We formalize a calculus that provides FreeST with exception handling mechanisms and exceptions that blend in with all its language constructs and properties.
+All decisions taken during formalization and their drawbacks are explained, which include cancellation of shared channels and subtyping for exceptions.
+We provide an implementation of this calculus by extending the FreeST compiler and we show examples on how the new constructs can be used.
 \end{abstract}
 
 
@@ -251,7 +258,11 @@ This will also provide valuable progress to future implementations of distribute
 Additionaly, the new mechanisms must be practical from the point of view of the programmer: well integrated with the language without getting in the way, intuitive based on other programming languages, and simple without too much boilerplate code.
 
 The remainder of this paper is organized as follows.
-Section 2 presents..............
+Section~\ref{sec:background} relays the context needed for this project, namely exceptions, exception handling and the FreeST programming language.
+Section~\ref{sec:relatedwork} discusses previous work related to exception handling, mostly focused on how other programming languages deal with exceptions.
+Section~\ref{sec:solution} presents the solution proposal for FreeST and the reasoning behind it.
+Section~\ref{sec:formalization} shows and explains the formalization of the solution (syntax, typing rules, operational semantics, ...).
+Finally, Section~\ref{sec:conclusions} summarizes the work already carried out, including its main difficulties, and gives an overview of the future work to be done during the remainder of the year.
 
 \section{Background} \label{sec:background}
 
@@ -395,7 +406,7 @@ Another question is if threads are allowed to raise exceptions in any other thre
 Erlang, Elixir and Haskell allow this by using the ID of the process / thread when calling function exit/2 / throwTo~\cite{erlangbookprocesses,elixirexit,haskelleh}.
 Exceptions raised this way in Haskell are considered asynchronous exceptions.
 FreeST threads are independent, so there is no concept of main or child threads, so having children threads raise to their parent is out of question, but threads communicate with each other.
-To increase robustness and reliabilty, if one side of the communication fails, there should be some way of warning the other thread of the cause or at least warn that it failed, so that it can stop waiting forever and recover.
+To increase robustness and reliability, if one side of the communication fails, there should be some way of warning the other thread of the cause or at least warn that it failed, so that it can stop waiting forever and recover.
 Additionaly, when threads terminate due to failure, they should not disrupt the execution of other threads: they should fail silently if they do not handle an exception.
 
 \subsection{Exception Representation and Properties}
@@ -595,7 +606,7 @@ FreeST allows types and data types to be declared in a module, which are stored 
 Exceptions follow this same approach, presented in Figure~\ref{code:declaration}.
 Programmers can declare their own exceptions along with their immediate exception supertype (the root exception if not specified) and the types of its own payload.
 Exceptions inherit all payload types of their immediate super exception (and so on until the root exception), as expected of a subtyping relation: the subtype can have the same or more fields.
-Allowing exceptions to have multiple times in their payload empowers programmers with more expressivity in their exception definitions.
+Allowing exceptions to have multiple fields in their payload empowers programmers with more expressivity in their exception definitions.
 In this example, exception SuperException has supertype Exception, since it is not specified, with payload String, and exception SubException has supertype SuperException, with payload String (from the supertype) and Int.
 The '\#' symbol behind an exception is used to distinguish exceptions from data type constructors.
 
@@ -912,6 +923,56 @@ Additionally, since zaps are not configurations, they don't need to be garbage c
   %
   Finally, include a concluding subsection that summarizes the contributions already made, provides a preliminary self-assessment of the progress achieved so far, and discusses the main difficulties encountered.
 \end{template}
+
+\subsection{The Current State of the Project}
+
+So far we have formalized a calculus that provides a \tryb~- \inb~- \unlessb~expression for exception handling where \tryb~can fail, \inb~is an explicit success continuation and \unlessb~handles each exception from \tryb, a \raiseb~expression to explicitly raise an exception, a \cancelb~built-in function that discards linear sessions to satisfy linearity in case of failure, clearing the buffer and warning the opposite side of the communication of a failure, and exceptions that carry a payload, all based on \simon's work~\cite{exceptionssessiontypes}.
+Their work has been extended with choices, sending/receiving types, shared channels, channels that don't need to be closed at the same time on both sides, subtyping for exceptions and exceptions with more than one element on their payload.
+Cancelling shared channels has no effect as we have no guarantees that a reader will wait forever since a writer could join at any time in a distributed system.
+Session types cannot change multiplicity since we need it to distinguish the effects of \cancelb~on the session and the multiplicity can only be obtained during a type-free runtime at channel creation, which includes the channel type and consequently their kind and multiplicity.
+This isn't a problem since we can rewrite a session that changes multiplicity to a session that doesn't by dividing it in two sessions.
+Exceptions are declared with their immediate exception supertype (the root exception if not specified) and the types of their own payload.
+Exceptions inherit all types of their exception supertype.
+Since subtyping in FreeST is undecidable due to width-subtyping in external choices, subtyping for exceptions was shoehorned into the language to allow it on \unlessb~handlers, function clauses, \caseb~expressions and applications, which reduces boilerplate code by letting programmers handle the root of an exception hierarchy instead of all exceptions, but a complete subtyping relation was not implemented (e.g. function subtyping).
+We call this subexceptioning.
+The operations of buffer clearing and warning the other side are propagated to the buffers of the free variables of an evaluation context after an exception is raised and to the buffer of a linear session when it is cancelled, and this is represented by a runtime syntax called zap.
+Additionally, instead of having a separate zap configuration to serve as warning, as in \simon's work, the zap is a special value sent to the buffer of the other endpoint, and input operations check the existence of a zap, raising an exception if there is one.
+
+All this has been implemented in the FreeST compiler and validated by carefully designed program tests.
+
+\subsection{Main Difficulties}
+
+This solution wasn't given on a silver platter.
+
+Before changing the zap configuration to a special value, there was a problem with zap garbage collection.
+\simon~close both sides of the channel at the same time and closing when the other side has a zap configuration would raise an exception and zap this side.
+Then they have a garbage collection rule that removes an empty buffer and the zap configurations when both sides have been zapped.
+Example derivations of some FreeST test programs proved this rule needed to be adapted since FreeST's $\close$~is an output operation so it doesn't zap this side of the communication, even if the other side did, which would never activate the zap garbage collection rule.
+A few solutions were proposed but it ultimately stopped being a problem with the zap configuration change.
+
+Another source of difficulties was how to handle cancellation of shared channels.
+All these were explored in Section~\ref{sec:sharedcancel}.
+
+Finally, we have subexceptioning, which although has been implemented in the FreeST compiler, it doesn't integrate well in a language without subtyping as it is not a complete subtyping relation for all constructs, so other alternatives should be analysed.
+
+\subsection{Future Work}
+
+The story doesn't end here.
+The plan for the remaining year is as follows:
+
+4 weeks. \textbf{Formalization, implementation and testing of exception handling inside patterns}.
+FreeST includes pattern matching on input operations which implicitly calls the corresponding operation without having this boilerplate code in the body of a function, for example. Since input operations can fail, it would be advantageous to also allow exceptions to be handled inside those patterns, with an attached handler.
+
+2 weeks. \textbf{Analysis of subexceptioning alternatives}.
+As discussed in the previous Section, subexceptioning doesn't integrate very well with FreeST, so alternatives should be analysed.
+If one sounds promising, then its formalization, implementation and testing will also be part of this objective, which will likely increase the needed duration.
+
+4 weeks. \textbf{Formalization, implementation and testing of checked exceptions}.
+To avoid programmers forgetting to handle an important exception, the compiler should check if some exceptions are being handled or explicitly propagated to the caller, improving robustness and reliability of the code and documentation.
+\yizhou's work~\cite{checkedexceptions} might provide a good start.
+
+4 weeks. \textbf{Thesis and solution refinement}.
+The remaining time will be used for writing the thesis, other proposals that might be considered in the future and everything that wasn't finished on the predicted duration.
 
 
 
